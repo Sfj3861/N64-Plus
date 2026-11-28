@@ -50,6 +50,15 @@ jobs:
           chmod +x Wii-GC/Source/Android/gradlew
           ./Wii-GC/Source/Android/gradlew -p . --no-daemon :app:assembleDebug
 
+      - name: Verify SNES core is packaged for ARM64
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libretro_snes.so'
+          unzip -p "$APK" lib/arm64-v8a/libretro_snes.so > /tmp/libretro_snes.so
+          test -s /tmp/libretro_snes.so
+          readelf -h /tmp/libretro_snes.so | grep -q 'Machine:.*AArch64'
+          echo "Verified ARM64 SNES core in APK"
+
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk N64_P.1.debug.apk
 
