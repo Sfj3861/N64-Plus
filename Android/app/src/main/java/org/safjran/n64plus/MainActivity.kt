@@ -36,7 +36,7 @@ class MainActivity:Activity(){
   val choose=Button(this).apply{text="Elegir ROM";setOnClickListener{chooseFile(2)}};val start=Button(this).apply{text="Iniciar SNES";setOnClickListener{startEmulation()}}
   val stop=Button(this).apply{text="Detener";setOnClickListener{stopMonitoring();LibretroVideoBridge.stopSnes();video.stopAudio();status.text="Emulación detenida."}}
   val test=Button(this).apply{text="Test de pantalla";setOnClickListener{video.submitTestPattern();status.text="Patrón de prueba · "+video.diagnostics()}}
-  val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;addView(choose,LinearLayout.LayoutParams(0,-2,1f));addView(start,LinearLayout.LayoutParams(0,-2,1f));addView(stop,LinearLayout.LayoutParams(0,-2,1f))}
+  val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;addView(choose,LinearLayout.LayoutParams(0,-2,1f));addView(start,LinearLayout.LayoutParams(0,-2,1f));addView(stop,LinearLayout.LayoutParams(0,-2,1f));addView(test,LinearLayout.LayoutParams(0,-2,1f))}
   val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.BLACK);addView(status,LinearLayout.LayoutParams(-1,-2));addView(controls,LinearLayout.LayoutParams(-1,-2));addView(video,LinearLayout.LayoutParams(-1,0,1f))};setContentView(root)
  }
  private fun chooseFile(request:Int){val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*"};startActivityForResult(intent,request)}
