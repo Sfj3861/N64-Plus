@@ -1,1 +1,70 @@
-// Native Libretro host implementation is being added here.
+#include <jni.h>
+#include <dlfcn.h>
+#include <android/log.h>
+#include <atomic>
+#include <thread>
+#include <mutex>
+#include <string>
+#include <vector>
+#include <cstdint>
+#include "libretro.h"
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"N64Plus",__VA_ARGS__)
+namespace {
+JavaVM* vm=nullptr; jobject surface=nullptr; jmethodID submit=nullptr; void* core=nullptr;
+std::thread worker; std::atomic<bool> running{false}; std::mutex lock;
+using set_env=void(*)(retro_environment_t); using set_video=void(*)(retro_video_refresh_t);
+using set_audio=void(*)(retro_audio_sample_t); using set_batch=void(*)(retro_audio_sample_batch_t);
+using set_poll=void(*)(retro_input_poll_t); using set_state=void(*)(retro_input_state_t);
+using init_fn=void(*)(); using load_fn=bool(*)(const retro_game_info*); using run_fn=void(*)();
+using void_fn=void(*)(); using version_fn=unsigned(*)();
+set_env env_fn; set_video video_fn; set_audio audio_fn; set_batch batch_fn; set_poll poll_fn; set_state state_fn;
+init_fn init_core; load_fn load_game; run_fn run_core; void_fn unload_game,deinit_core; version_fn api_version;
+std::string data_dir;
+template<class T> bool get(T& p,const char* n){p=(T)dlsym(core,n);if(!p)LOGE("Missing symbol %s",n);return p!=nullptr;}
+bool environment(unsigned cmd,void* data){
+ switch(cmd){
+ case RETRO_ENVIRONMENT_SET_PIXEL_FORMAT:return data&&*static_cast<retro_pixel_format*>(data)==RETRO_PIXEL_FORMAT_XRGB8888;
+ case RETRO_ENVIRONMENT_GET_CAN_DUPE:if(data){*static_cast<bool*>(data)=true;return true;}return false;
+ case RETRO_ENVIRONMENT_GET_SYSTEM_DIRECTORY:case RETRO_ENVIRONMENT_GET_SAVE_DIRECTORY:
+  if(data){*static_cast<const char**>(data)=data_dir.c_str();return true;}return false;
+ case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:if(data){*static_cast<bool*>(data)=false;return true;}return false;
+ case RETRO_ENVIRONMENT_SET_MESSAGE:case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
+ case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:case RETRO_ENVIRONMENT_SET_GEOMETRY:
+ case RETRO_ENVIRONMENT_SET_TIMING:case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:return true;
+ default:return false;
+ }}
+void audio(int16_t,int16_t){} size_t audio_batch(const int16_t*,size_t n){return n;}
+void poll(){} int16_t input(unsigned,unsigned,unsigned,unsigned){return 0;}
+void video(const void* data,unsigned w,unsigned h,size_t pitch){
+ if(!data||data==RETRO_HW_FRAME_BUFFER_VALID||!vm||!surface||!submit||!w||!h||pitch<w*4||(uint64_t)w*h>16000000)return;
+ JNIEnv* e=nullptr;bool attached=false; jint s=vm->GetEnv((void**)&e,JNI_VERSION_1_6);
+ if(s==JNI_EDETACHED){if(vm->AttachCurrentThread(&e,nullptr)!=JNI_OK)return;attached=true;}else if(s!=JNI_OK)return;
+ std::vector<jint> p((size_t)w*h);auto b=(const uint8_t*)data;
+ for(unsigned y=0;y<h;y++){auto row=(const uint32_t*)(b+(size_t)y*pitch);for(unsigned x=0;x<w;x++)p[(size_t)y*w+x]=(jint)row[x];}
+ jintArray a=e->NewIntArray((jsize)p.size());if(a){e->SetIntArrayRegion(a,0,(jsize)p.size(),p.data());e->CallVoidMethod(surface,submit,a,(jint)w,(jint)h);e->DeleteLocalRef(a);}
+ if(e->ExceptionCheck())e->ExceptionClear();if(attached)vm->DetachCurrentThread();
+}
+void cleanup(JNIEnv* e){
+ running=false;if(worker.joinable())worker.join();
+ if(core){if(unload_game)unload_game();if(deinit_core)deinit_core();dlclose(core);core=nullptr;}
+ if(surface&&e){e->DeleteGlobalRef(surface);surface=nullptr;}submit=nullptr;
+}
+}
+extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* v,void*){vm=v;return JNI_VERSION_1_6;}
+extern "C" JNIEXPORT jboolean JNICALL
+Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,jstring corePath,jstring romPath,jstring dir,jobject view){
+ std::lock_guard<std::mutex> g(lock);cleanup(e);if(!corePath||!romPath||!dir||!view)return JNI_FALSE;
+ const char* c=e->GetStringUTFChars(corePath,nullptr);core=dlopen(c,RTLD_NOW|RTLD_LOCAL);e->ReleaseStringUTFChars(corePath,c);
+ if(!core){LOGE("dlopen failed: %s",dlerror());return JNI_FALSE;}
+ bool ok=get(api_version,"retro_api_version")&&get(env_fn,"retro_set_environment")&&get(video_fn,"retro_set_video_refresh")&&get(audio_fn,"retro_set_audio_sample")&&get(batch_fn,"retro_set_audio_sample_batch")&&get(poll_fn,"retro_set_input_poll")&&get(state_fn,"retro_set_input_state")&&get(init_core,"retro_init")&&get(load_game,"retro_load_game")&&get(run_core,"retro_run")&&get(unload_game,"retro_unload_game")&&get(deinit_core,"retro_deinit");
+ if(!ok||api_version()!=RETRO_API_VERSION){cleanup(e);return JNI_FALSE;}
+ jclass cls=e->GetObjectClass(view);submit=e->GetMethodID(cls,"submitXrgb8888","([III)V");e->DeleteLocalRef(cls);
+ if(!submit){cleanup(e);return JNI_FALSE;}surface=e->NewGlobalRef(view);
+ const char* d=e->GetStringUTFChars(dir,nullptr);data_dir=d;e->ReleaseStringUTFChars(dir,d);
+ env_fn(environment);video_fn(video);audio_fn(audio);batch_fn(audio_batch);poll_fn(poll);state_fn(input);init_core();
+ const char* r=e->GetStringUTFChars(romPath,nullptr);retro_game_info game{};game.path=r;bool loaded=load_game(&game);e->ReleaseStringUTFChars(romPath,r);
+ if(!loaded){cleanup(e);return JNI_FALSE;}
+ running=true;worker=std::thread([]{while(running.load())run_core();});return JNI_TRUE;
+}
+extern "C" JNIEXPORT void JNICALL
+Java_org_safjran_n64plus_video_LibretroVideoBridge_stopSnes(JNIEnv* e,jclass){std::lock_guard<std::mutex> g(lock);cleanup(e);}
