@@ -40,7 +40,8 @@ bool environment(unsigned cmd,void* data){
  case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:return true;
  default:return false;
  }}
-void send_audio(const int16_t* samples,size_t frames){if(!samples||!frames||!vm||!surface||!audio_submit||frames>8192)return;JNIEnv* e=nullptr;bool attached=false; jint s=vm->GetEnv((void**)&e,JNI_VERSION_1_6);if(s==JNI_EDETACHED){if(vm->AttachCurrentThread(&e,nullptr)!=JNI_OK)return;attached=true;}else if(s!=JNI_OK)return;jshortArray a=e->NewShortArray((jsize)(frames*2));if(a){e->SetShortArrayRegion(a,0,(jsize)(frames*2),(const jshort*)samples);if(!e->ExceptionCheck())e->CallVoidMethod(surface,audio_submit,a);if(e->ExceptionCheck())e->ExceptionClear();e->DeleteLocalRef(a);}if(attached)vm->DetachCurrentThread();}\nvoid audio(int16_t l,int16_t r){int16_t pair[2]={l,r};send_audio(pair,1);} size_t audio_batch(const int16_t* data,size_t n){send_audio(data,n);return n;}
+void send_audio(const int16_t* samples,size_t frames){if(!samples||!frames||!vm||!surface||!audio_submit||frames>8192)return;JNIEnv* e=nullptr;bool attached=false; jint s=vm->GetEnv((void**)&e,JNI_VERSION_1_6);if(s==JNI_EDETACHED){if(vm->AttachCurrentThread(&e,nullptr)!=JNI_OK)return;attached=true;}else if(s!=JNI_OK)return;jshortArray a=e->NewShortArray((jsize)(frames*2));if(a){e->SetShortArrayRegion(a,0,(jsize)(frames*2),(const jshort*)samples);if(!e->ExceptionCheck())e->CallVoidMethod(surface,audio_submit,a);if(e->ExceptionCheck())e->ExceptionClear();e->DeleteLocalRef(a);}if(attached)vm->DetachCurrentThread();}
+void audio(int16_t l,int16_t r){int16_t pair[2]={l,r};send_audio(pair,1);} size_t audio_batch(const int16_t* data,size_t n){send_audio(data,n);return n;}
 void poll(){} int16_t input(unsigned,unsigned,unsigned,unsigned){return 0;}
 void video(const void* data,unsigned w,unsigned h,size_t pitch){
  video_callbacks.fetch_add(1);
