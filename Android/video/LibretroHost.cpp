@@ -13,7 +13,7 @@
 #include "libretro.h"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"N64Plus",__VA_ARGS__)
 namespace {
-JavaVM* vm=nullptr; jobject surface=nullptr; jmethodID submit=nullptr; void* core=nullptr;
+JavaVM* vm=nullptr; jobject surface=nullptr; jmethodID submit=nullptr; jmethodID audio_submit=nullptr; void* core=nullptr;
 std::thread worker; std::atomic<bool> running{false}; std::mutex lock;
 using set_env=void(*)(retro_environment_t); using set_video=void(*)(retro_video_refresh_t);
 using set_audio=void(*)(retro_audio_sample_t); using set_batch=void(*)(retro_audio_sample_batch_t);
@@ -40,7 +40,7 @@ bool environment(unsigned cmd,void* data){
  case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:return true;
  default:return false;
  }}
-void audio(int16_t,int16_t){} size_t audio_batch(const int16_t*,size_t n){return n;}
+void send_audio(const int16_t* samples,size_t frames){if(!samples||!frames||!vm||!surface||!audio_submit||frames>8192)return;JNIEnv* e=nullptr;bool attached=false; jint s=vm->GetEnv((void**)&e,JNI_VERSION_1_6);if(s==JNI_EDETACHED){if(vm->AttachCurrentThread(&e,nullptr)!=JNI_OK)return;attached=true;}else if(s!=JNI_OK)return;jshortArray a=e->NewShortArray((jsize)(frames*2));if(a){e->SetShortArrayRegion(a,0,(jsize)(frames*2),(const jshort*)samples);if(!e->ExceptionCheck())e->CallVoidMethod(surface,audio_submit,a);if(e->ExceptionCheck())e->ExceptionClear();e->DeleteLocalRef(a);}if(attached)vm->DetachCurrentThread();}\nvoid audio(int16_t l,int16_t r){int16_t pair[2]={l,r};send_audio(pair,1);} size_t audio_batch(const int16_t* data,size_t n){send_audio(data,n);return n;}
 void poll(){} int16_t input(unsigned,unsigned,unsigned,unsigned){return 0;}
 void video(const void* data,unsigned w,unsigned h,size_t pitch){
  video_callbacks.fetch_add(1);
@@ -58,7 +58,7 @@ void video(const void* data,unsigned w,unsigned h,size_t pitch){
 void cleanup(JNIEnv* e){
  running=false;if(worker.joinable())worker.join();
  if(core){if(game_loaded&&unload_game)unload_game();game_loaded=false;if(core_initialized&&deinit_core)deinit_core();core_initialized=false;dlclose(core);core=nullptr;}
- if(surface&&e){e->DeleteGlobalRef(surface);surface=nullptr;}submit=nullptr;
+ if(surface&&e){e->DeleteGlobalRef(surface);surface=nullptr;}submit=nullptr;audio_submit=nullptr;
 }
 }
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* v,void*){vm=v;return JNI_VERSION_1_6;}
@@ -71,8 +71,8 @@ Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,js
  if(!core){const char* err=dlerror();last_error=err?err:"dlopen failed";LOGE("dlopen failed: %s",last_error.c_str());return JNI_FALSE;}
  bool ok=get(api_version,"retro_api_version")&&get(env_fn,"retro_set_environment")&&get(video_fn,"retro_set_video_refresh")&&get(audio_fn,"retro_set_audio_sample")&&get(batch_fn,"retro_set_audio_sample_batch")&&get(poll_fn,"retro_set_input_poll")&&get(state_fn,"retro_set_input_state")&&get(init_core,"retro_init")&&get(load_game,"retro_load_game")&&get(run_core,"retro_run")&&get(unload_game,"retro_unload_game")&&get(deinit_core,"retro_deinit");
  if(!ok){last_error="The selected core is missing required Libretro functions";cleanup(e);return JNI_FALSE;}if(api_version()!=RETRO_API_VERSION){last_error="Unsupported Libretro API version";cleanup(e);return JNI_FALSE;}
- jclass cls=e->GetObjectClass(view);submit=e->GetMethodID(cls,"submitXrgb8888","([III)V");e->DeleteLocalRef(cls);
- if(!submit){last_error="EmulatorVideoSurface.submitXrgb8888 was not found";cleanup(e);return JNI_FALSE;}surface=e->NewGlobalRef(view);
+ jclass cls=e->GetObjectClass(view);submit=e->GetMethodID(cls,"submitXrgb8888","([III)V");audio_submit=e->GetMethodID(cls,"submitAudioSamples","([S)V");e->DeleteLocalRef(cls);
+ if(!submit||!audio_submit){last_error="EmulatorVideoSurface video/audio callbacks were not found";cleanup(e);return JNI_FALSE;}surface=e->NewGlobalRef(view);
  const char* d=e->GetStringUTFChars(dir,nullptr);data_dir=d;e->ReleaseStringUTFChars(dir,d);
  env_fn(environment);video_fn(video);audio_fn(audio);batch_fn(audio_batch);poll_fn(poll);state_fn(input);init_core();core_initialized=true;
  const char* r=e->GetStringUTFChars(romPath,nullptr);retro_game_info game{};game.path=r;bool loaded=load_game(&game);e->ReleaseStringUTFChars(romPath,r);
