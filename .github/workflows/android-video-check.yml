@@ -1,0 +1,33 @@
+name: Android SNES video bridge
+
+on:
+  push:
+    branches: [video-frontend-prototype]
+    paths:
+      - "Android/video/**"
+      - "SNES/bsnes/target-libretro/libretro.h"
+      - ".github/workflows/android-video-check.yml"
+  pull_request:
+    paths:
+      - "Android/video/**"
+      - "SNES/bsnes/target-libretro/libretro.h"
+      - ".github/workflows/android-video-check.yml"
+  workflow_dispatch:
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: android-actions/setup-android@v3
+      - name: Install Android NDK
+        run: sdkmanager "ndk;27.2.12479018"
+      - name: Configure native library
+        run: >
+          cmake -S Android/video -B build/android-video
+          -DCMAKE_TOOLCHAIN_FILE="$ANDROID_SDK_ROOT/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
+          -DANDROID_ABI=arm64-v8a
+          -DANDROID_PLATFORM=android-24
+          -DCMAKE_BUILD_TYPE=Release
+      - name: Compile native library
+        run: cmake --build build/android-video --parallel 2
