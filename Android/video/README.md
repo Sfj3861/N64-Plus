@@ -62,8 +62,8 @@ The ROM must be accessible as a normal filesystem file. For special bsnes conten
 - Input currently returns neutral state; controller/keyboard mapping is not implemented.
 - Audio callbacks currently discard samples; Android audio output is not implemented.
 - Core option values, content archives, save states and several optional environment interfaces are not implemented.
-- The repository does not yet contain a complete Android application module/Activity wired to this target.
+- A minimal Android app module and Activity now exist: users can select an Android bsnes `.so`, select an extracted ROM, start the core and view its output surface.
 - The bsnes core itself must be built for Android and packaged separately.
-- The CI workflow checks the native bridge build only. No APK build or physical-device runtime test has been performed.
+- CI is being extended to build a debug APK and package the arm64 native bridge. No physical-device runtime test has been performed.
 
 **Status:** the native frame path and host lifecycle are implemented in source, but actual on-device video is not yet verified. Do not treat this prototype as a working APK yet.
