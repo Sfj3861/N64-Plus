@@ -1,33 +1,38 @@
-name: Android SNES video bridge
+name: Android SNES video bridge and APK
 
 on:
   push:
     branches: [video-frontend-prototype]
     paths:
-      - "Android/video/**"
+      - "Android/**"
       - "SNES/bsnes/target-libretro/libretro.h"
       - ".github/workflows/android-video-check.yml"
   pull_request:
     paths:
-      - "Android/video/**"
+      - "Android/**"
       - "SNES/bsnes/target-libretro/libretro.h"
       - ".github/workflows/android-video-check.yml"
   workflow_dispatch:
 
 jobs:
-  build-arm64:
+  build-debug-apk:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
       - uses: android-actions/setup-android@v3
-      - name: Install Android NDK
-        run: sdkmanager "ndk;27.2.12479018"
-      - name: Configure native library
-        run: >
-          cmake -S Android/video -B build/android-video
-          -DCMAKE_TOOLCHAIN_FILE="$ANDROID_SDK_ROOT/ndk/27.2.12479018/build/cmake/android.toolchain.cmake"
-          -DANDROID_ABI=arm64-v8a
-          -DANDROID_PLATFORM=android-24
-          -DCMAKE_BUILD_TYPE=Release
-      - name: Compile native library
-        run: cmake --build build/android-video --parallel 2
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build debug APK (includes native arm64 bridge)
+        run: gradle -p Android :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: N64Plus-debug-apk
+          path: Android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
