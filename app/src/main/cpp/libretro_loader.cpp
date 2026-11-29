@@ -9,7 +9,8 @@
 #include <string>
 #include <thread>
 #include <chrono>
-#include <algorithm>\n#include <sstream>
+#include <algorithm>
+#include <sstream>
 
 #define LOG_TAG "N64PlusLibretro"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -67,7 +68,9 @@ static double frameRate = 60.0, audioRate = 32000.0;
 static bool coreInitialized = false;
 static bool gameLoaded = false;
 static unsigned configuredWidth = 0, configuredHeight = 0;
-static unsigned pixelFormat = RETRO_PIXEL_FORMAT_XRGB8888;\nstatic std::string lastError = "No diagnostic available.";\nstatic void setError(const std::string& value) { lastError = value; LOGE("%s", value.c_str()); }
+static unsigned pixelFormat = RETRO_PIXEL_FORMAT_XRGB8888;
+static std::string lastError = "No diagnostic available.";
+static void setError(const std::string& value) { lastError = value; LOGE("%s", value.c_str()); }
 
 static bool environmentCallback(unsigned command, void* data) {
     switch (command) {
@@ -315,4 +318,8 @@ Java_com_sfj_n64plus_EmulatorActivity_nativeStop(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(coreMutex);
     releaseCore();
 }
-\nextern "C" JNIEXPORT jstring JNICALL\nJava_com_sfj_n64plus_EmulatorActivity_nativeGetLastError(JNIEnv* env, jobject) {\n    return env->NewStringUTF(lastError.c_str());\n}\n
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_sfj_n64plus_EmulatorActivity_nativeGetLastError(JNIEnv* env, jobject) {
+    return env->NewStringUTF(lastError.c_str());
+}
