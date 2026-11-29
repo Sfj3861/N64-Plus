@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 #include <cstdint>
+#include <chrono>
+#include <cmath>
 #include "libretro.h"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"N64Plus",__VA_ARGS__)
 namespace {
@@ -19,7 +21,7 @@ using init_fn=void(*)(); using load_fn=bool(*)(const retro_game_info*); using ru
 using void_fn=void(*)(); using version_fn=unsigned(*)();
 set_env env_fn; set_video video_fn; set_audio audio_fn; set_batch batch_fn; set_poll poll_fn; set_state state_fn;
 init_fn init_core; load_fn load_game; run_fn run_core; void_fn unload_game,deinit_core; version_fn api_version;
-std::string data_dir; bool core_initialized=false; bool game_loaded=false;
+std::string data_dir; std::atomic<double> target_fps{60.0}; std::string last_error; bool core_initialized=false; bool game_loaded=false;
 template<class T> bool get(T& p,const char* n){p=(T)dlsym(core,n);if(!p)LOGE("Missing symbol %s",n);return p!=nullptr;}
 bool environment(unsigned cmd,void* data){
  switch(cmd){
@@ -53,18 +55,21 @@ void cleanup(JNIEnv* e){
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* v,void*){vm=v;return JNI_VERSION_1_6;}
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,jstring corePath,jstring romPath,jstring dir,jobject view){
- std::lock_guard<std::mutex> g(lock);cleanup(e);if(!corePath||!romPath||!dir||!view)return JNI_FALSE;
+ std::lock_guard<std::mutex> g(lock);cleanup(e);last_error.clear();target_fps.store(60.0);if(!corePath||!romPath||!dir||!view){last_error="Missing core, ROM, data directory or video surface";return JNI_FALSE;}
  const char* c=e->GetStringUTFChars(corePath,nullptr);core=dlopen(c,RTLD_NOW|RTLD_LOCAL);e->ReleaseStringUTFChars(corePath,c);
- if(!core){LOGE("dlopen failed: %s",dlerror());return JNI_FALSE;}
+ if(!core){const char* err=dlerror();last_error=err?err:"dlopen failed";LOGE("dlopen failed: %s",last_error.c_str());return JNI_FALSE;}
  bool ok=get(api_version,"retro_api_version")&&get(env_fn,"retro_set_environment")&&get(video_fn,"retro_set_video_refresh")&&get(audio_fn,"retro_set_audio_sample")&&get(batch_fn,"retro_set_audio_sample_batch")&&get(poll_fn,"retro_set_input_poll")&&get(state_fn,"retro_set_input_state")&&get(init_core,"retro_init")&&get(load_game,"retro_load_game")&&get(run_core,"retro_run")&&get(unload_game,"retro_unload_game")&&get(deinit_core,"retro_deinit");
- if(!ok||api_version()!=RETRO_API_VERSION){cleanup(e);return JNI_FALSE;}
+ if(!ok){last_error="The selected core is missing required Libretro functions";cleanup(e);return JNI_FALSE;}if(api_version()!=RETRO_API_VERSION){last_error="Unsupported Libretro API version";cleanup(e);return JNI_FALSE;}
  jclass cls=e->GetObjectClass(view);submit=e->GetMethodID(cls,"submitXrgb8888","([III)V");e->DeleteLocalRef(cls);
- if(!submit){cleanup(e);return JNI_FALSE;}surface=e->NewGlobalRef(view);
+ if(!submit){last_error="EmulatorVideoSurface.submitXrgb8888 was not found";cleanup(e);return JNI_FALSE;}surface=e->NewGlobalRef(view);
  const char* d=e->GetStringUTFChars(dir,nullptr);data_dir=d;e->ReleaseStringUTFChars(dir,d);
  env_fn(environment);video_fn(video);audio_fn(audio);batch_fn(audio_batch);poll_fn(poll);state_fn(input);init_core();core_initialized=true;
  const char* r=e->GetStringUTFChars(romPath,nullptr);retro_game_info game{};game.path=r;bool loaded=load_game(&game);e->ReleaseStringUTFChars(romPath,r);
- if(!loaded){cleanup(e);return JNI_FALSE;}
- running=true;worker=std::thread([]{while(running.load())run_core();});return JNI_TRUE;
+ if(!loaded){last_error="The SNES core rejected the ROM (check its format and required BIOS files)";cleanup(e);return JNI_FALSE;}
+ game_loaded=true;
+ running=true;worker=std::thread([]{using clock=std::chrono::steady_clock;auto next=clock::now();while(running.load()){run_core();double fps=target_fps.load();auto frame=std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(1.0/fps));next+=frame;auto now=clock::now();if(next<now-frame)next=now;std::this_thread::sleep_until(next);}});return JNI_TRUE;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_org_safjran_n64plus_video_LibretroVideoBridge_stopSnes(JNIEnv* e,jclass){std::lock_guard<std::mutex> g(lock);cleanup(e);}
+
+extern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_lastError(JNIEnv* e,jclass){return e->NewStringUTF(last_error.c_str());}
