@@ -9,7 +9,7 @@
 #include <string>
 #include <thread>
 #include <chrono>
-#include <algorithm>
+#include <algorithm>\n#include <sstream>
 
 #define LOG_TAG "N64PlusLibretro"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -67,7 +67,7 @@ static double frameRate = 60.0, audioRate = 32000.0;
 static bool coreInitialized = false;
 static bool gameLoaded = false;
 static unsigned configuredWidth = 0, configuredHeight = 0;
-static unsigned pixelFormat = RETRO_PIXEL_FORMAT_XRGB8888;
+static unsigned pixelFormat = RETRO_PIXEL_FORMAT_XRGB8888;\nstatic std::string lastError = "No diagnostic available.";\nstatic void setError(const std::string& value) { lastError = value; LOGE("%s", value.c_str()); }
 
 static bool environmentCallback(unsigned command, void* data) {
     switch (command) {
@@ -184,7 +184,7 @@ static int16_t inputStateCallback(unsigned port, unsigned device, unsigned index
 
 template <typename T> static bool loadSymbol(T& target, const char* name) {
     target = reinterpret_cast<T>(dlsym(coreHandle, name));
-    if (!target) LOGE("Missing Libretro symbol: %s", name);
+    if (!target) setError(std::string("Missing Libretro symbol: ") + name);
     return target != nullptr;
 }
 
@@ -237,7 +237,7 @@ Java_com_sfj_n64plus_EmulatorActivity_nativePrepare(JNIEnv* env, jobject thiz,
     }
     coreHandle = dlopen(cp, RTLD_NOW | RTLD_LOCAL);
     env->ReleaseStringUTFChars(corePath, cp);
-    if (!coreHandle) { env->ReleaseStringUTFChars(gamePath, gp); return -1.0; }
+    if (!coreHandle) { const char* err = dlerror(); setError(std::string("dlopen failed: ") + (err ? err : "unknown")); env->ReleaseStringUTFChars(gamePath, gp); return -1.0; }
 
     bool ok = true;
     ok &= loadSymbol(core.api_version, "retro_api_version");
@@ -253,14 +253,14 @@ Java_com_sfj_n64plus_EmulatorActivity_nativePrepare(JNIEnv* env, jobject thiz,
     ok &= loadSymbol(core.unload_game, "retro_unload_game");
     ok &= loadSymbol(core.run, "retro_run");
     ok &= loadSymbol(core.get_system_av_info, "retro_get_system_av_info");
-    if (!ok || core.api_version() != 1) {
+    if (!ok || core.api_version() != 1) { if (ok) setError("Libretro API version mismatch.");
         env->ReleaseStringUTFChars(gamePath, gp);
         releaseCore();
         return -1.0;
     }
 
     windowHandle = ANativeWindow_fromSurface(env, surface);
-    if (!windowHandle) {
+    if (!windowHandle) { setError("ANativeWindow_fromSurface failed.");
         env->ReleaseStringUTFChars(gamePath, gp);
         releaseCore();
         return -1.0;
@@ -270,7 +270,7 @@ Java_com_sfj_n64plus_EmulatorActivity_nativePrepare(JNIEnv* env, jobject thiz,
     jclass cls = env->GetObjectClass(thiz);
     audioMethod = env->GetMethodID(cls, "onAudioSamples", "([SI)V");
     env->DeleteLocalRef(cls);
-    if (!audioMethod) {
+    if (!audioMethod) { setError("JNI audio callback method not found.");
         env->ReleaseStringUTFChars(gamePath, gp);
         releaseCore();
         return -1.0;
@@ -289,7 +289,7 @@ Java_com_sfj_n64plus_EmulatorActivity_nativePrepare(JNIEnv* env, jobject thiz,
     info.path = gp;
     const bool loaded = core.load_game(&info);
     env->ReleaseStringUTFChars(gamePath, gp);
-    if (!loaded) { releaseCore(); return -1.0; }
+    if (!loaded) { setError("retro_load_game returned false. ROM/core compatibility or content issue."); releaseCore(); return -1.0; }
     gameLoaded = true;
 
     retro_system_av_info av{};
