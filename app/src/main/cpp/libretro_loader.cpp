@@ -79,7 +79,7 @@ static bool environmentCallback(unsigned command, void* data) {
             // Libretro passes the requested format. Accept only the format this
             // frontend's conversion routine actually handles.
             pixelFormat = *static_cast<unsigned*>(data);
-            return pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888;
+            return pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888 ||\n                   pixelFormat == RETRO_PIXEL_FORMAT_RGB565 ||\n                   pixelFormat == RETRO_PIXEL_FORMAT_0RGB1555;
         case RETRO_ENVIRONMENT_GET_CAN_DUPE:
             if (data) *static_cast<bool*>(data) = true;
             return data != nullptr;
