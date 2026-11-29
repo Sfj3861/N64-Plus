@@ -31,8 +31,12 @@ bool environment(unsigned cmd,void* data){
   if(data){*static_cast<const char**>(data)=data_dir.c_str();return true;}return false;
  case RETRO_ENVIRONMENT_GET_VARIABLE_UPDATE:if(data){*static_cast<bool*>(data)=false;return true;}return false;
  case RETRO_ENVIRONMENT_SET_MESSAGE:case RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS:
- case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:case RETRO_ENVIRONMENT_SET_GEOMETRY:
- case RETRO_ENVIRONMENT_SET_TIMING:case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:return true;
+ case RETRO_ENVIRONMENT_SET_CONTROLLER_INFO:case RETRO_ENVIRONMENT_SET_GEOMETRY:return true;
+ case RETRO_ENVIRONMENT_SET_TIMING:
+  if(data){double fps=static_cast<retro_system_timing*>(data)->fps;if(std::isfinite(fps)&&fps>=20.0&&fps<=240.0)target_fps.store(fps);return true;}return false;
+ case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+  if(data){double fps=static_cast<retro_system_av_info*>(data)->timing.fps;if(std::isfinite(fps)&&fps>=20.0&&fps<=240.0)target_fps.store(fps);return true;}return false;
+ case RETRO_ENVIRONMENT_SET_SUPPORT_NO_GAME:return true;
  default:return false;
  }}
 void audio(int16_t,int16_t){} size_t audio_batch(const int16_t*,size_t n){return n;}
