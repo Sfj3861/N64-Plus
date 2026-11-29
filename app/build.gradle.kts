@@ -6,7 +6,7 @@ plugins {
 android {
     namespace = "com.sfj.n64plus"
     compileSdk = 35
-    defaultConfig {
+    defaultConfig {\n        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         applicationId = "com.sfj.n64plus"
         minSdk = 26
         targetSdk = 35
