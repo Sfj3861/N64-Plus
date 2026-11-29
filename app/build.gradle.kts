@@ -6,12 +6,23 @@ plugins {
 android {
     namespace = "com.sfj.n64plus"
     compileSdk = 35
-    defaultConfig {\n        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+
+    defaultConfig {
         applicationId = "com.sfj.n64plus"
         minSdk = 26
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-alpha"
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
+    }
+
+    buildFeatures { compose = true }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 }
 dependencies {
