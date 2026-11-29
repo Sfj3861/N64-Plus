@@ -1,76 +1,41 @@
 package org.safjran.n64plus.video
-
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Rect
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-
-/**
- * Video sink for emulator cores.
- *
- * The native Libretro host forwards each completed XRGB8888 frame through
- * submitXrgb8888(); rows are copied using the core-provided byte pitch.
- */
 class EmulatorVideoSurface(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
-    private val frameLock = Any()
-    private var frameBitmap: Bitmap? = null
-    private var frameRect: Rect? = null
-
-    init {
-        holder.addCallback(this)
-        setWillNotDraw(false)
-    }
-
-    /** Receives bsnes/libretro XRGB8888 pixels (0x00RRGGBB), copied by JNI. */
-    fun submitXrgb8888(source: IntArray, width: Int, height: Int) {
-        if (width <= 0 || height <= 0 || source.size < width * height) return
-        val pixels = IntArray(width * height)
-        for (i in pixels.indices) pixels[i] = (source[i] or (0xff shl 24))
-        val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
-        synchronized(frameLock) {
-            frameBitmap?.takeIf { !it.isRecycled }?.recycle()
-            frameBitmap = bitmap
-            frameRect = Rect(0, 0, width, height)
-        }
-        drawFrame()
-    }
-
-    override fun surfaceCreated(holder: SurfaceHolder) = drawFrame()
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = drawFrame()
-    override fun surfaceDestroyed(holder: SurfaceHolder) { }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        drawFrame(canvas)
-    }
-
-    private fun drawFrame() {
-        if (!holder.surface.isValid) return
-        val canvas = holder.lockCanvas() ?: return
-        try { drawFrame(canvas) } finally { holder.unlockCanvasAndPost(canvas) }
-    }
-
-    private fun drawFrame(canvas: Canvas) {
-        canvas.drawColor(android.graphics.Color.BLACK)
-        synchronized(frameLock) {
-            val bitmap = frameBitmap ?: return
-            if (bitmap.isRecycled) return
-            val source = frameRect ?: return
-            val target = fitRect(source.width(), source.height(), canvas.width, canvas.height)
-            canvas.drawBitmap(bitmap, source, target, null)
-        }
-    }
-
-    private fun fitRect(sourceWidth: Int, sourceHeight: Int, targetWidth: Int, targetHeight: Int): Rect {
-        if (sourceWidth <= 0 || sourceHeight <= 0 || targetWidth <= 0 || targetHeight <= 0)
-            return Rect(0, 0, targetWidth, targetHeight)
-        val scale = minOf(targetWidth.toFloat() / sourceWidth, targetHeight.toFloat() / sourceHeight)
-        val w = (sourceWidth * scale).toInt()
-        val h = (sourceHeight * scale).toInt()
-        val left = (targetWidth - w) / 2
-        val top = (targetHeight - h) / 2
-        return Rect(left, top, left + w, top + h)
-    }
+ private val frameLock=Any(); private var frameBitmap:Bitmap?=null; private var frameRect:Rect?=null
+ private val paint=Paint(Paint.FILTER_BITMAP_FLAG)
+ init { holder.addCallback(this); holder.setFormat(android.graphics.PixelFormat.OPAQUE); setWillNotDraw(true) }
+ fun submitXrgb8888(source:IntArray,width:Int,height:Int){
+  if(width<=0||height<=0||source.size<width*height)return
+  val bitmap=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888)
+  bitmap.setPixels(source,0,width,0,0,width,height)
+  synchronized(frameLock){val old=frameBitmap;frameBitmap=bitmap;frameRect=Rect(0,0,width,height);if(old!=null&&!old.isRecycled)old.recycle()}
+  drawFrame()
+ }
+ override fun surfaceCreated(holder:SurfaceHolder){drawFrame()}
+ override fun surfaceChanged(holder:SurfaceHolder,format:Int,width:Int,height:Int){drawFrame()}
+ override fun surfaceDestroyed(holder:SurfaceHolder){}
+ private fun drawFrame(){
+  if(!holder.surface.isValid)return
+  var canvas:Canvas?=null
+  try{canvas=holder.lockCanvas();if(canvas!=null)render(canvas)}
+  catch(_:Exception){}
+  finally{if(canvas!=null)try{holder.unlockCanvasAndPost(canvas)}catch(_:Exception){}}
+ }
+ private fun render(canvas:Canvas){
+  canvas.drawColor(Color.BLACK)
+  synchronized(frameLock){val bitmap=frameBitmap?:return;val src=frameRect?:return;if(bitmap.isRecycled)return
+   canvas.drawBitmap(bitmap,src,fitRect(src.width(),src.height(),canvas.width,canvas.height),paint)}
+ }
+ private fun fitRect(sw:Int,sh:Int,tw:Int,th:Int):Rect{
+  if(sw<=0||sh<=0||tw<=0||th<=0)return Rect(0,0,tw,th)
+  val scale=minOf(tw.toFloat()/sw,th.toFloat()/sh);val w=(sw*scale).toInt().coerceAtLeast(1);val h=(sh*scale).toInt().coerceAtLeast(1)
+  val l=(tw-w)/2;val t=(th-h)/2;return Rect(l,t,l+w,t+h)
+ }
 }
