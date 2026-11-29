@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <chrono>
 #include <cmath>
+#include <sstream>
 #include "libretro.h"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR,"N64Plus",__VA_ARGS__)
 namespace {
@@ -22,6 +23,8 @@ using void_fn=void(*)(); using version_fn=unsigned(*)();
 set_env env_fn; set_video video_fn; set_audio audio_fn; set_batch batch_fn; set_poll poll_fn; set_state state_fn;
 init_fn init_core; load_fn load_game; run_fn run_core; void_fn unload_game,deinit_core; version_fn api_version;
 std::string data_dir; std::atomic<double> target_fps{60.0}; std::string last_error; bool core_initialized=false; bool game_loaded=false;
+std::atomic<uint64_t> run_entered{0}, run_completed{0}, video_callbacks{0}, frames_delivered{0};
+std::atomic<unsigned> last_width{0}, last_height{0};
 template<class T> bool get(T& p,const char* n){p=(T)dlsym(core,n);if(!p)LOGE("Missing symbol %s",n);return p!=nullptr;}
 bool environment(unsigned cmd,void* data){
  switch(cmd){
@@ -40,13 +43,18 @@ bool environment(unsigned cmd,void* data){
 void audio(int16_t,int16_t){} size_t audio_batch(const int16_t*,size_t n){return n;}
 void poll(){} int16_t input(unsigned,unsigned,unsigned,unsigned){return 0;}
 void video(const void* data,unsigned w,unsigned h,size_t pitch){
+ video_callbacks.fetch_add(1);
  if(!data||data==RETRO_HW_FRAME_BUFFER_VALID||!vm||!surface||!submit||!w||!h||pitch<w*4||(uint64_t)w*h>16000000)return;
  JNIEnv* e=nullptr;bool attached=false; jint s=vm->GetEnv((void**)&e,JNI_VERSION_1_6);
  if(s==JNI_EDETACHED){if(vm->AttachCurrentThread(&e,nullptr)!=JNI_OK)return;attached=true;}else if(s!=JNI_OK)return;
  std::vector<jint> p((size_t)w*h);auto b=(const uint8_t*)data;
  for(unsigned y=0;y<h;y++){auto row=(const uint32_t*)(b+(size_t)y*pitch);for(unsigned x=0;x<w;x++)p[(size_t)y*w+x]=(jint)row[x];}
- jintArray a=e->NewIntArray((jsize)p.size());if(a){e->SetIntArrayRegion(a,0,(jsize)p.size(),p.data());e->CallVoidMethod(surface,submit,a,(jint)w,(jint)h);e->DeleteLocalRef(a);}
- if(e->ExceptionCheck())e->ExceptionClear();if(attached)vm->DetachCurrentThread();
+ jintArray a=e->NewIntArray((jsize)p.size());
+ if(a){e->SetIntArrayRegion(a,0,(jsize)p.size(),p.data());e->CallVoidMethod(surface,submit,a,(jint)w,(jint)h);e->DeleteLocalRef(a);
+  if(!e->ExceptionCheck()){frames_delivered.fetch_add(1);last_width.store(w);last_height.store(h);}
+ }
+ if(e->ExceptionCheck()){LOGE("Exception while delivering SNES video frame");e->ExceptionClear();}
+ if(attached)vm->DetachCurrentThread();
 }
 void cleanup(JNIEnv* e){
  running=false;if(worker.joinable())worker.join();
@@ -57,7 +65,9 @@ void cleanup(JNIEnv* e){
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* v,void*){vm=v;return JNI_VERSION_1_6;}
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,jstring corePath,jstring romPath,jstring dir,jobject view){
- std::lock_guard<std::mutex> g(lock);cleanup(e);last_error.clear();target_fps.store(60.0);if(!corePath||!romPath||!dir||!view){last_error="Missing core, ROM, data directory or video surface";return JNI_FALSE;}
+ std::lock_guard<std::mutex> g(lock);cleanup(e);last_error.clear();target_fps.store(60.0);
+ run_entered.store(0);run_completed.store(0);video_callbacks.store(0);frames_delivered.store(0);last_width.store(0);last_height.store(0);
+ if(!corePath||!romPath||!dir||!view){last_error="Missing core, ROM, data directory or video surface";return JNI_FALSE;}
  const char* c=e->GetStringUTFChars(corePath,nullptr);core=dlopen(c,RTLD_NOW|RTLD_LOCAL);e->ReleaseStringUTFChars(corePath,c);
  if(!core){const char* err=dlerror();last_error=err?err:"dlopen failed";LOGE("dlopen failed: %s",last_error.c_str());return JNI_FALSE;}
  bool ok=get(api_version,"retro_api_version")&&get(env_fn,"retro_set_environment")&&get(video_fn,"retro_set_video_refresh")&&get(audio_fn,"retro_set_audio_sample")&&get(batch_fn,"retro_set_audio_sample_batch")&&get(poll_fn,"retro_set_input_poll")&&get(state_fn,"retro_set_input_state")&&get(init_core,"retro_init")&&get(load_game,"retro_load_game")&&get(run_core,"retro_run")&&get(unload_game,"retro_unload_game")&&get(deinit_core,"retro_deinit");
@@ -69,9 +79,12 @@ Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,js
  const char* r=e->GetStringUTFChars(romPath,nullptr);retro_game_info game{};game.path=r;bool loaded=load_game(&game);e->ReleaseStringUTFChars(romPath,r);
  if(!loaded){last_error="The SNES core rejected the ROM (check its format and required BIOS files)";cleanup(e);return JNI_FALSE;}
  game_loaded=true;
- running=true;worker=std::thread([]{using clock=std::chrono::steady_clock;auto next=clock::now();while(running.load()){run_core();double fps=target_fps.load();auto frame=std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(1.0/fps));next+=frame;auto now=clock::now();if(next<now-frame)next=now;std::this_thread::sleep_until(next);}});return JNI_TRUE;
+ running=true;worker=std::thread([]{using clock=std::chrono::steady_clock;auto next=clock::now();while(running.load()){run_entered.fetch_add(1);run_core();run_completed.fetch_add(1);double fps=target_fps.load();auto frame=std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(1.0/fps));next+=frame;auto now=clock::now();if(next<now-frame)next=now;std::this_thread::sleep_until(next);}});return JNI_TRUE;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_org_safjran_n64plus_video_LibretroVideoBridge_stopSnes(JNIEnv* e,jclass){std::lock_guard<std::mutex> g(lock);cleanup(e);}
-
 extern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_lastError(JNIEnv* e,jclass){return e->NewStringUTF(last_error.c_str());}
+extern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_getStats(JNIEnv* e,jclass){
+ std::ostringstream out;out<<"run_entered="<<run_entered.load()<<";run_completed="<<run_completed.load()<<";video_callbacks="<<video_callbacks.load()<<";frames_delivered="<<frames_delivered.load()<<";size="<<last_width.load()<<"x"<<last_height.load();
+ return e->NewStringUTF(out.str().c_str());
+}
