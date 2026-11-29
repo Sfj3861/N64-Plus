@@ -45,7 +45,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private external fun nativePrepare(corePath: String, gamePath: String, surface: android.view.Surface): Double
     private external fun nativeRun()
     private external fun nativeSetInput(mask: Int)
-    private external fun nativeStop()
+    private external fun nativeStop()\n    private external fun nativeGetLastError(): String
 
     private val io = Executors.newSingleThreadExecutor()
     private val inputMask = java.util.concurrent.atomic.AtomicInteger(0)
@@ -211,7 +211,7 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
                 val core = extractBundledCore()
                 setStatus("Core located: ${core.length()} bytes. Loading…")
                 val sampleRate = nativePrepare(core.absolutePath, game.absolutePath, surface)
-                if (sampleRate <= 0.0) throw IOException("The core could not initialize or rejected this ROM. Check that it is an Android ARM64 Libretro SNES core.")
+                if (sampleRate <= 0.0) throw IOException(nativeGetLastError().ifBlank { "Native initialization failed without diagnostic." })
                 val rate = sampleRate.toInt().coerceIn(8000, 96000)
                 val minBytes = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
                 val track = AudioTrack.Builder()
