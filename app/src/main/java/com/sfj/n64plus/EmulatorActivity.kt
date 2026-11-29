@@ -18,6 +18,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import java.io.File
 import java.io.IOException
+import java.util.zip.ZipFile
 import java.util.concurrent.Executors
 import kotlin.math.max
 
@@ -207,8 +208,8 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
         setStatus("Loading SNES core…")
         io.execute {
             try {
-                val core = File(applicationInfo.nativeLibraryDir, "libretro_snes.so")
-                if (!core.isFile) throw IOException("SNES core missing. Expected bundled core: ${core.absolutePath}")
+                val core = extractBundledCore()
+                setStatus("Core located: ${core.length()} bytes. Loading…")
                 val sampleRate = nativePrepare(core.absolutePath, game.absolutePath, surface)
                 if (sampleRate <= 0.0) throw IOException("The core could not initialize or rejected this ROM. Check that it is an Android ARM64 Libretro SNES core.")
                 val rate = sampleRate.toInt().coerceIn(8000, 96000)
