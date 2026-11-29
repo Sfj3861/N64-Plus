@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.Gravity
 import android.widget.Button
@@ -20,6 +22,46 @@ class MainActivity : Activity() {
     private lateinit var video: EmulatorVideoSurface
     private lateinit var status: TextView
     private var romFile: File? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var monitoring = false
+    private val monitorTask = object : Runnable {
+        override fun run() {
+            if (!monitoring || isFinishing) return
+            try {
+                val counters = LibretroVideoBridge.getStats().split(";")
+                    .mapNotNull { part ->
+                        val pair = part.split("=", limit = 2)
+                        if (pair.size == 2) pair[0] to pair[1] else null
+                    }.toMap()
+                val entered = counters["run_entered"]?.toLongOrNull() ?: 0L
+                val completed = counters["run_completed"]?.toLongOrNull() ?: 0L
+                val callbacks = counters["video_callbacks"]?.toLongOrNull() ?: 0L
+                val frames = counters["frames_delivered"]?.toLongOrNull() ?: 0L
+                val size = counters["size"] ?: "?"
+                status.text = when {
+                    frames > 0L -> "SNES funcionando · $frames fotogramas · $size"
+                    callbacks > 0L -> "El core genera vídeo ($callbacks callbacks), pero Android no recibe fotogramas."
+                    entered > completed -> "retro_run está bloqueado: $entered llamadas iniciadas, $completed terminadas."
+                    completed > 0L -> "El core ejecuta ($completed ciclos), pero no genera fotogramas."
+                    else -> "SNES iniciado; el núcleo todavía no ha completado retro_run()."
+                }
+            } catch (e: Exception) {
+                status.text = "Error consultando el estado del núcleo: ${e.message}"
+            }
+            handler.postDelayed(this, 1000L)
+        }
+    }
+
+    private fun startMonitoring() {
+        monitoring = true
+        handler.removeCallbacks(monitorTask)
+        handler.post(monitorTask)
+    }
+
+    private fun stopMonitoring() {
+        monitoring = false
+        handler.removeCallbacks(monitorTask)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +86,7 @@ class MainActivity : Activity() {
         val stop = Button(this).apply {
             text = "Detener"
             setOnClickListener {
+                stopMonitoring()
                 LibretroVideoBridge.stopSnes()
                 status.text = "Emulación detenida."
             }
@@ -102,7 +145,6 @@ class MainActivity : Activity() {
         return name.replace(Regex("[^A-Za-z0-9._-]"), "_")
     }
 
-
     // Android puede mantener las bibliotecas dentro del APK en algunos dispositivos.
     // Si nativeLibraryDir no contiene bsnes, extraemos la copia empaquetada a filesDir.
     private fun resolveBundledCore(): File {
@@ -135,6 +177,7 @@ class MainActivity : Activity() {
     }
 
     private fun startEmulation() {
+        stopMonitoring()
         val rom = romFile
         val core = try {
             resolveBundledCore()
@@ -150,11 +193,12 @@ class MainActivity : Activity() {
         val started = LibretroVideoBridge.startSnes(
             core.absolutePath, rom.absolutePath, filesDir.absolutePath, video
         )
-        status.text = if (started) "SNES iniciado. Esperando fotogramas del núcleo…"
-        else "No se pudo iniciar: " + LibretroVideoBridge.lastError()
+        if (started) startMonitoring()
+        else status.text = "No se pudo iniciar: " + LibretroVideoBridge.lastError()
     }
 
     override fun onDestroy() {
+        stopMonitoring()
         LibretroVideoBridge.stopSnes()
         super.onDestroy()
     }
