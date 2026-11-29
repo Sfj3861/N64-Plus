@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(n64plus_video LANGUAGES CXX)
+add_library(n64plus_video SHARED LibretroHost.cpp)
+target_include_directories(n64plus_video PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../SNES/bsnes/target-libretro)
+find_library(log-lib log)
+target_link_libraries(n64plus_video PRIVATE ${log-lib} dl)
+target_compile_features(n64plus_video PRIVATE cxx_std_17)
