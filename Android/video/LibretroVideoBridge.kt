@@ -18,6 +18,10 @@ class LibretroVideoBridge private constructor() {
         @JvmStatic
         external fun lastError(): String
 
+        /** Returns live counters for the Libretro execution and video callback. */
+        @JvmStatic
+        external fun getStats(): String
+
         /** Stops emulation, unloads the game and closes the core. */
         @JvmStatic
         external fun stopSnes()
