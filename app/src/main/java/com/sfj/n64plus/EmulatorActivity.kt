@@ -45,7 +45,8 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     private external fun nativePrepare(corePath: String, gamePath: String, surface: android.view.Surface): Double
     private external fun nativeRun()
     private external fun nativeSetInput(mask: Int)
-    private external fun nativeStop()\n    private external fun nativeGetLastError(): String
+    private external fun nativeStop()
+    private external fun nativeGetLastError(): String
 
     private val io = Executors.newSingleThreadExecutor()
     private val inputMask = java.util.concurrent.atomic.AtomicInteger(0)
