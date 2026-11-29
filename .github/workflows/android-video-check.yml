@@ -46,9 +46,12 @@ jobs:
           mkdir -p Android/app/src/main/jniLibs/arm64-v8a
           cp build/bsnes-libs/arm64-v8a/libretro.so Android/app/src/main/jniLibs/arm64-v8a/libbsnes.so
       - name: Build debug APK with packaged bsnes core and native bridge
-        run: gradle -p Android :app:assembleDebug
+        run: |
+          gradle -p Android :app:assembleDebug
+          mkdir -p build/distribution
+          cp Android/app/build/outputs/apk/debug/app-debug.apk "build/distribution/n64p.${GITHUB_RUN_NUMBER}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: N64Plus-debug-apk-arm64-with-bsnes
-          path: Android/app/build/outputs/apk/debug/app-debug.apk
+          name: N64Plus-${{ github.run_number }}-arm64
+          path: build/distribution/n64p.${{ github.run_number }}.apk
           if-no-files-found: error
