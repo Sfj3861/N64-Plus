@@ -1,6 +1,6 @@
-LOCAL_PATH := $(call my-dir)
+LOCAL_PATH := $(abspath $(call my-dir))
 
-SRCDIR := $(LOCAL_PATH)/../../..
+SRCDIR := $(abspath $(LOCAL_PATH)/../../..)
 
 INCFLAGS  := -I$(SRCDIR) -I$(SRCDIR)/bsnes
 COREFLAGS := -fomit-frame-pointer -ffast-math -D__LIBRETRO__ $(INCFLAGS)
