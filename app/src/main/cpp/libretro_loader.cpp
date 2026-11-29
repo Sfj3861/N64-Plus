@@ -112,7 +112,7 @@ static bool environmentCallback(unsigned command, void* data) {
 // Converts the Libretro frame into RGBA_8888 bytes and posts it to Android.
 // Handles source pitch independently of destination stride and pixel format.
 static void videoCallback(const void* data, unsigned width, unsigned height, size_t pitch) {
-    if (!data || !windowHandle || width == 0 || height == 0) return;
+    if (!data || !windowHandle || width == 0 || height == 0) { LOGE("Video callback received invalid frame data/window/dimensions"); return; }\n    if (videoFrames.load() == 0) LOGI("Video callback first frame: %ux%u pitch=%zu format=%u", width, height, pitch, pixelFormat);
     if (pixelFormat != RETRO_PIXEL_FORMAT_XRGB8888 &&
         pixelFormat != RETRO_PIXEL_FORMAT_RGB565 &&
         pixelFormat != RETRO_PIXEL_FORMAT_0RGB1555) {
