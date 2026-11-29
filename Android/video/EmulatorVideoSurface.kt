@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 /** Surface renderer with explicit surface, conversion and presentation diagnostics. */
 class EmulatorVideoSurface(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
- private val lock=Any(); private var bitmap:Bitmap?=null; private var surfaceReady=false
+ private val lock=Any(); private val drawLock=Any(); private var bitmap:Bitmap?=null; private var surfaceReady=false
  private var surfaceWidth=0; private var surfaceHeight=0; private val paint=Paint(Paint.FILTER_BITMAP_FLAG)
  private val submitted=AtomicLong(0); private val presented=AtomicLong(0); private val failed=AtomicLong(0)
  @Volatile private var lastError="none"; @Volatile private var lastFrameSize="none"
@@ -31,7 +31,7 @@ class EmulatorVideoSurface(context: Context) : SurfaceView(context), SurfaceHold
  override fun surfaceCreated(holder:SurfaceHolder){surfaceReady=true;drawFrame()}
  override fun surfaceChanged(holder:SurfaceHolder,format:Int,width:Int,height:Int){surfaceReady=true;surfaceWidth=width;surfaceHeight=height;drawFrame()}
  override fun surfaceDestroyed(holder:SurfaceHolder){surfaceReady=false}
- private fun drawFrame(){if(!surfaceReady||!holder.surface.isValid)return;var canvas:Canvas?=null
+ private fun drawFrame()=synchronized(drawLock){if(!surfaceReady||!holder.surface.isValid)return@synchronized;var canvas:Canvas?=null
   try{canvas=holder.lockCanvas();if(canvas==null){lastError="lockCanvas returned null";failed.incrementAndGet();return}
    canvas.drawColor(Color.BLACK);synchronized(lock){val b=bitmap;if(b!=null&&!b.isRecycled)canvas.drawBitmap(b,null,fitRect(b.width,b.height,canvas.width,canvas.height),paint)}
    holder.unlockCanvasAndPost(canvas);canvas=null;presented.incrementAndGet();lastError="none"
