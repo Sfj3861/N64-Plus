@@ -1,28 +1,69 @@
 # Android Libretro video host (SNES prototype)
 
-## Implemented in this branch
-- Native host loads a compatible Android Libretro core with `dlopen`.
-- Resolves required Libretro functions and checks `RETRO_API_VERSION`.
-- Registers environment, video, audio and input callbacks.
-- Requests XRGB8888 and copies each real core frame to `EmulatorVideoSurface`.
-- Loads a ROM from a filesystem path and calls `retro_run()` on a dedicated worker thread.
-- Stop path joins the worker, unloads the game, deinitializes and closes the core.
+## Native host implemented
 
-## Build integration
-Use this directory's `CMakeLists.txt` as an Android externalNativeBuild target. It includes the vendored header at `SNES/bsnes/target-libretro/libretro.h`. The app must also build/package the bsnes core as an Android shared library and pass its absolute path.
+- Loads an Android Libretro core from an absolute `.so` path with `dlopen`.
+- Resolves required Libretro API symbols and validates `RETRO_API_VERSION`.
+- Registers environment, video, audio and input callbacks before `retro_init()`.
+- Negotiates `RETRO_PIXEL_FORMAT_XRGB8888`, matching the bsnes libretro renderer.
+- Loads a ROM by filesystem path, then calls `retro_run()` on a dedicated worker.
+- Forwards each real core frame (respecting the Libretro byte pitch) to `EmulatorVideoSurface`.
+- Uses the core's reported frame rate when supplied, with a 60 Hz fallback.
+- Stops the worker before unloading the game, deinitializing and closing the shared library.
+- Exposes `lastError()` so the Android UI can show why core startup failed.
 
-Example:
-```kotlin
-val started = LibretroVideoBridge.startSnes(
-    coreSoPath, romPath, filesDir.absolutePath, videoSurface
-)
-if (!started) showCoreLoadError()
+## Build the native bridge
+
+This directory contains an Android CMake target. It uses the vendored Libretro header at `SNES/bsnes/target-libretro/libretro.h`.
+
+Configure it from an Android Gradle module using `externalNativeBuild`, or build it directly with the Android NDK:
+
+```sh
+cmake -S Android/video -B build/android-video \
+  -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-24
+cmake --build build/android-video
 ```
-Call `LibretroVideoBridge.stopSnes()` when leaving the emulator.
 
-## Not finished / not verified
-- Input currently returns neutral state; no controller mapping yet.
-- Audio callbacks currently discard samples; no Android audio output yet.
-- Core options, content archives, save states and several optional environment interfaces are not implemented.
-- This repository still has no standalone Android app module wired to this target. The app must package the bsnes core and invoke this bridge.
-- No APK build or physical-device runtime test has been performed. Therefore this is host integration code, not a claim that video already renders on a device.
+A GitHub Actions workflow also checks that the native bridge compiles for `arm64-v8a`.
+
+The application must separately compile/package the bsnes Libretro core as an Android shared library. The bridge does not compile the emulator core itself.
+
+## Kotlin integration
+
+Place `EmulatorVideoSurface.kt` and `LibretroVideoBridge.kt` in the app module under package `org.safjran.n64plus.video`. Add the native CMake target to the app's Gradle `externalNativeBuild` configuration and ensure the resulting `libn64plus_video.so` is packaged for the device ABI.
+
+Example from an Activity or emulator screen:
+
+```kotlin
+val videoSurface = EmulatorVideoSurface(this)
+setContentView(videoSurface)
+
+val started = LibretroVideoBridge.startSnes(
+    coreSoPath,                 // absolute path to the Android bsnes .so
+    romPath,                    // absolute path to an extracted SNES ROM
+    filesDir.absolutePath,      // writable system/save directory
+    videoSurface
+)
+
+if (!started) {
+    val reason = LibretroVideoBridge.lastError()
+    // Show reason in the app UI.
+}
+
+// On exit:
+LibretroVideoBridge.stopSnes()
+```
+
+The ROM must be accessible as a normal filesystem file. For special bsnes content types (for example Game Boy or BS-X), the required BIOS files must be present in the supplied data directory.
+
+## Current limitations
+
+- Input currently returns neutral state; controller/keyboard mapping is not implemented.
+- Audio callbacks currently discard samples; Android audio output is not implemented.
+- Core option values, content archives, save states and several optional environment interfaces are not implemented.
+- The repository does not yet contain a complete Android application module/Activity wired to this target.
+- The bsnes core itself must be built for Android and packaged separately.
+- The CI workflow checks the native bridge build only. No APK build or physical-device runtime test has been performed.
+
+**Status:** the native frame path and host lifecycle are implemented in source, but actual on-device video is not yet verified. Do not treat this prototype as a working APK yet.
