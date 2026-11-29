@@ -78,7 +78,7 @@ Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,js
  const char* r=e->GetStringUTFChars(romPath,nullptr);retro_game_info game{};game.path=r;bool loaded=load_game(&game);e->ReleaseStringUTFChars(romPath,r);
  if(!loaded){last_error="The SNES core rejected the ROM (check its format and required BIOS files)";cleanup(e);return JNI_FALSE;}
  game_loaded=true;
- running=true;worker=std::thread([]{using clock=std::chrono::steady_clock;auto next=clock::now();while(running.load()){run_entered.fetch_add(1);run_core();run_completed.fetch_add(1);double fps=target_fps.load();auto frame=std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(1.0/fps));next+=frame;auto now=clock::now();if(next<now-frame)next=now;std::this_thread::sleep_until(next);}});return JNI_TRUE;
+ running=true;worker=std::thread([]{using clock=std::chrono::steady_clock;auto next=clock::now();while(running.load()){run_entered.fetch_add(1);run_core();run_completed.fetch_add(1);double fps=target_fps.load();auto frame=std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(1.0/fps));next+=frame;auto now=clock::now();if(next>now)std::this_thread::sleep_until(next);else next=now;}});return JNI_TRUE;
 }
 extern "C" JNIEXPORT void JNICALL
 Java_org_safjran_n64plus_video_LibretroVideoBridge_stopSnes(JNIEnv* e,jclass){std::lock_guard<std::mutex> g(lock);cleanup(e);}
