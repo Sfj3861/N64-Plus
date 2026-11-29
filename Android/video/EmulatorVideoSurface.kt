@@ -10,8 +10,8 @@ import android.view.SurfaceView
 /**
  * Video sink for emulator cores.
  *
- * The native/core integration should call submitFrame() for each completed frame.
- * Pixel data must be tightly packed RGBA8888 (4 bytes/pixel), row-major.
+ * The native Libretro host forwards each completed XRGB8888 frame through
+ * submitXrgb8888(); rows are copied using the core-provided byte pitch.
  */
 class EmulatorVideoSurface(context: Context) : SurfaceView(context), SurfaceHolder.Callback {
     private val frameLock = Any()
