@@ -1,16 +1,16 @@
-name: Android SNES video bridge and APK
+name: Android SNES core and APK
 
 on:
   push:
     branches: [video-frontend-prototype]
     paths:
       - "Android/**"
-      - "SNES/bsnes/target-libretro/libretro.h"
+      - "SNES/**"
       - ".github/workflows/android-video-check.yml"
   pull_request:
     paths:
       - "Android/**"
-      - "SNES/bsnes/target-libretro/libretro.h"
+      - "SNES/**"
       - ".github/workflows/android-video-check.yml"
   workflow_dispatch:
 
@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -33,10 +35,24 @@ jobs:
         run: |
           yes | sdkmanager --licenses
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-      - name: Build debug APK (includes native arm64 bridge)
+      - name: Build bsnes Libretro core for arm64-v8a
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_NDK_HOME }}
+        run: |
+          test -f SNES/bsnes/target-libretro/jni/Android.mk
+          ndk-build NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=SNES/bsnes/target-libretro/jni/Android.mk \
+            NDK_APPLICATION_MK=SNES/bsnes/target-libretro/jni/Application.mk \
+            APP_ABI=arm64-v8a APP_PLATFORM=android-24 \
+            NDK_OUT="$PWD/build/bsnes-obj" \
+            NDK_LIBS_OUT="$PWD/build/bsnes-libs" V=1
+          test -f build/bsnes-libs/arm64-v8a/libretro.so
+          mkdir -p Android/app/src/main/jniLibs/arm64-v8a
+          cp build/bsnes-libs/arm64-v8a/libretro.so Android/app/src/main/jniLibs/arm64-v8a/libbsnes.so
+      - name: Build debug APK with packaged bsnes core and native bridge
         run: gradle -p Android :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: N64Plus-debug-apk
+          name: N64Plus-debug-apk-arm64-with-bsnes
           path: Android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
