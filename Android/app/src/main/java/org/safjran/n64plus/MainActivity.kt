@@ -13,6 +13,8 @@ import android.graphics.Color
 import org.safjran.n64plus.video.EmulatorVideoSurface
 import org.safjran.n64plus.video.LibretroVideoBridge
 import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipFile
 
 class MainActivity : Activity() {
     private lateinit var video: EmulatorVideoSurface
@@ -100,11 +102,44 @@ class MainActivity : Activity() {
         return name.replace(Regex("[^A-Za-z0-9._-]"), "_")
     }
 
+
+    // Android puede mantener las bibliotecas dentro del APK en algunos dispositivos.
+    // Si nativeLibraryDir no contiene bsnes, extraemos la copia empaquetada a filesDir.
+    private fun resolveBundledCore(): File {
+        val installedCore = File(applicationInfo.nativeLibraryDir, "libbsnes.so")
+        if (installedCore.isFile && installedCore.length() > 0L) return installedCore
+
+        val coreDirectory = File(filesDir, "cores")
+        if (!coreDirectory.exists() && !coreDirectory.mkdirs()) {
+            throw IllegalStateException("No se pudo crear el directorio privado de núcleos.")
+        }
+        val destination = File(coreDirectory, "libbsnes.so")
+        if (destination.isFile && destination.length() > 0L) return destination
+
+        val temporary = File(coreDirectory, "libbsnes.so.tmp")
+        ZipFile(applicationInfo.sourceDir).use { apk ->
+            val entry = apk.getEntry("lib/arm64-v8a/libbsnes.so")
+                ?: throw IllegalStateException("El APK no contiene lib/arm64-v8a/libbsnes.so.")
+            apk.getInputStream(entry).use { input ->
+                FileOutputStream(temporary).use { output -> input.copyTo(output) }
+            }
+        }
+        if (!temporary.renameTo(destination)) {
+            temporary.copyTo(destination, overwrite = true)
+            temporary.delete()
+        }
+        if (!destination.setReadable(true, false) || destination.length() == 0L) {
+            throw IllegalStateException("El archivo del núcleo extraído no es válido.")
+        }
+        return destination
+    }
+
     private fun startEmulation() {
         val rom = romFile
-        val core = File(applicationInfo.nativeLibraryDir, "libbsnes.so")
-        if (!core.isFile) {
-            status.text = "No se encontró el core bsnes empaquetado: " + core.absolutePath
+        val core = try {
+            resolveBundledCore()
+        } catch (e: Exception) {
+            status.text = "No se pudo extraer el core bsnes: " + (e.message ?: "error desconocido")
             return
         }
         if (rom == null) {
