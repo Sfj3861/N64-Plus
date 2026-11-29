@@ -42,7 +42,7 @@ class EmulatorVideoSurface(context: Context) : SurfaceView(context), SurfaceHold
             frameBitmap = bitmap
             frameRect = Rect(0, 0, width, height)
         }
-        postInvalidate()
+        drawFrame()
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) = drawFrame()
