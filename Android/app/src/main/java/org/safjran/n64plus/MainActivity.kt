@@ -34,7 +34,7 @@ class MainActivity:Activity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=Color.BLACK;window.navigationBarColor=Color.BLACK;video=EmulatorVideoSurface(this)
   status=TextView(this).apply{text="Core bsnes listo. Selecciona una ROM SNES.";setTextColor(Color.WHITE);textSize=14f;gravity=Gravity.CENTER;setPadding(12,8,12,8)}
   val choose=Button(this).apply{text="Elegir ROM";setOnClickListener{chooseFile(2)}};val start=Button(this).apply{text="Iniciar SNES";setOnClickListener{startEmulation()}}
-  val stop=Button(this).apply{text="Detener";setOnClickListener{stopMonitoring();LibretroVideoBridge.stopSnes();status.text="Emulación detenida."}}
+  val stop=Button(this).apply{text="Detener";setOnClickListener{stopMonitoring();LibretroVideoBridge.stopSnes();video.stopAudio();status.text="Emulación detenida."}}
   val test=Button(this).apply{text="Test de pantalla";setOnClickListener{video.submitTestPattern();status.text="Patrón de prueba · "+video.diagnostics()}}
   val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;addView(choose,LinearLayout.LayoutParams(0,-2,1f));addView(start,LinearLayout.LayoutParams(0,-2,1f));addView(stop,LinearLayout.LayoutParams(0,-2,1f))}
   val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.BLACK);addView(status,LinearLayout.LayoutParams(-1,-2));addView(controls,LinearLayout.LayoutParams(-1,-2));addView(video,LinearLayout.LayoutParams(-1,0,1f))};setContentView(root)
@@ -52,5 +52,5 @@ class MainActivity:Activity(){
   if(!tmp.renameTo(dest)){tmp.copyTo(dest,overwrite=true);tmp.delete()};if(!dest.setReadable(true,false)||dest.length()==0L)throw IllegalStateException("Core extraído inválido.");return dest}
  private fun startEmulation(){stopMonitoring();val rom=romFile;val core=try{resolveBundledCore()}catch(e:Exception){status.text="No se pudo extraer bsnes: "+(e.message?: "error");return}
   if(rom==null){status.text="Primero selecciona una ROM SNES.";return};status.text="Cargando bsnes y ROM…";val started=LibretroVideoBridge.startSnes(core.absolutePath,rom.absolutePath,filesDir.absolutePath,video);if(started)startMonitoring()else status.text="No se pudo iniciar: "+LibretroVideoBridge.lastError()}
- override fun onDestroy(){stopMonitoring();LibretroVideoBridge.stopSnes();super.onDestroy()}
+ override fun onDestroy(){stopMonitoring();LibretroVideoBridge.stopSnes();video.stopAudio();super.onDestroy()}
 }
