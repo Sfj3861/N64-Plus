@@ -23,19 +23,11 @@ class EmulatorVideoSurface(context: Context) : SurfaceView(context), SurfaceHold
         setWillNotDraw(false)
     }
 
-    /** Copies a completed RGBA8888 frame into a Bitmap owned by this view. */
-    fun submitFrame(rgba: ByteArray, width: Int, height: Int) {
-        if (width <= 0 || height <= 0 || rgba.size < width * height * 4) return
+    /** Receives bsnes/libretro XRGB8888 pixels (0x00RRGGBB), copied by JNI. */
+    fun submitXrgb8888(source: IntArray, width: Int, height: Int) {
+        if (width <= 0 || height <= 0 || source.size < width * height) return
         val pixels = IntArray(width * height)
-        var offset = 0
-        for (i in pixels.indices) {
-            val r = rgba[offset].toInt() and 0xff
-            val g = rgba[offset + 1].toInt() and 0xff
-            val b = rgba[offset + 2].toInt() and 0xff
-            val a = rgba[offset + 3].toInt() and 0xff
-            pixels[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
-            offset += 4
-        }
+        for (i in pixels.indices) pixels[i] = (source[i] or (0xff shl 24))
         val bitmap = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
         synchronized(frameLock) {
             frameBitmap?.takeIf { !it.isRecycled }?.recycle()
