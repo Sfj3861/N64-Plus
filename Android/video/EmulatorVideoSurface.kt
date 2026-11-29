@@ -7,6 +7,9 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.media.AudioTrack
+import android.media.AudioFormat
+import android.media.AudioManager
 import java.util.concurrent.atomic.AtomicLong
 
 /** Surface renderer with explicit surface, conversion and presentation diagnostics. */
@@ -14,8 +17,8 @@ class EmulatorVideoSurface(context: Context) : SurfaceView(context), SurfaceHold
  private val lock=Any(); private val drawLock=Any(); private var bitmap:Bitmap?=null; private var surfaceReady=false
  private var surfaceWidth=0; private var surfaceHeight=0; private val paint=Paint(Paint.FILTER_BITMAP_FLAG)
  private val submitted=AtomicLong(0); private val presented=AtomicLong(0); private val failed=AtomicLong(0)
- @Volatile private var lastError="none"; @Volatile private var lastFrameSize="none"
- init { holder.addCallback(this); holder.setFormat(android.graphics.PixelFormat.OPAQUE); setWillNotDraw(true) }
+ private var audioTrack:AudioTrack?=null; @Volatile private var lastError="none"; @Volatile private var lastFrameSize="none"
+ init { holder.addCallback(this); holder.setFormat(android.graphics.PixelFormat.OPAQUE); setWillNotDraw(true) }\n fun submitAudioSamples(samples:ShortArray){try{ synchronized(this){if(audioTrack==null){val min=AudioTrack.getMinBufferSize(32000,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT);audioTrack=AudioTrack(AudioManager.STREAM_MUSIC,32000,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT,min.coerceAtLeast(4096),AudioTrack.MODE_STREAM);audioTrack?.play()};audioTrack?.write(samples,0,samples.size,AudioTrack.WRITE_BLOCKING)}}catch(t:Throwable){lastError="audio: ${t.message}"}}\n fun stopAudio(){synchronized(this){try{audioTrack?.pause();audioTrack?.flush();audioTrack?.release()}catch(_:Throwable){};audioTrack=null}}
  fun submitXrgb8888(source:IntArray,width:Int,height:Int){
   if(width<=0||height<=0||width>4096||height>4096||source.size<width.toLong()*height.toLong()){
    lastError="invalid frame dimensions/data: $width x $height";failed.incrementAndGet();return}
