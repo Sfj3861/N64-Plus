@@ -17,7 +17,6 @@ import java.io.File
 class MainActivity : Activity() {
     private lateinit var video: EmulatorVideoSurface
     private lateinit var status: TextView
-    private var coreFile: File? = null
     private var romFile: File? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,15 +25,11 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.BLACK
         video = EmulatorVideoSurface(this)
         status = TextView(this).apply {
-            text = "Selecciona un núcleo bsnes (.so) y una ROM SNES."
+            text = "Núcleo bsnes incluido. Selecciona una ROM SNES."
             setTextColor(Color.WHITE)
             textSize = 14f
             gravity = Gravity.CENTER
             setPadding(12, 8, 12, 8)
-        }
-        val chooseCore = Button(this).apply {
-            text = "Elegir núcleo"
-            setOnClickListener { chooseFile(1) }
         }
         val chooseRom = Button(this).apply {
             text = "Elegir ROM"
@@ -53,7 +48,6 @@ class MainActivity : Activity() {
         }
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(chooseCore, LinearLayout.LayoutParams(0, -2, 1f))
             addView(chooseRom, LinearLayout.LayoutParams(0, -2, 1f))
             addView(start, LinearLayout.LayoutParams(0, -2, 1f))
             addView(stop, LinearLayout.LayoutParams(0, -2, 1f))
@@ -83,20 +77,16 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         try {
             val name = displayName(uri)
-            val folder = File(filesDir, if (requestCode == 1) "cores" else "roms")
+            if (requestCode != 2) return
+            val folder = File(filesDir, "roms")
             folder.mkdirs()
             val destination = File(folder, name)
             contentResolver.openInputStream(uri).use { input ->
                 requireNotNull(input) { "No se pudo abrir el archivo seleccionado." }
                 destination.outputStream().use { output -> input.copyTo(output) }
             }
-            if (requestCode == 1) {
-                coreFile = destination
-                status.text = "Núcleo: " + destination.name
-            } else if (requestCode == 2) {
-                romFile = destination
-                status.text = "ROM: " + destination.name
-            }
+            romFile = destination
+            status.text = "ROM: " + destination.name
         } catch (e: Exception) {
             status.text = "Error al copiar el archivo: " + e.message
         }
@@ -111,13 +101,17 @@ class MainActivity : Activity() {
     }
 
     private fun startEmulation() {
-        val core = coreFile
         val rom = romFile
-        if (core == null || rom == null) {
-            status.text = "Primero selecciona el núcleo .so y la ROM."
+        val core = File(applicationInfo.nativeLibraryDir, "libbsnes.so")
+        if (!core.isFile) {
+            status.text = "No se encontró el core bsnes empaquetado: " + core.absolutePath
             return
         }
-        status.text = "Cargando núcleo y ROM…"
+        if (rom == null) {
+            status.text = "Primero selecciona una ROM SNES."
+            return
+        }
+        status.text = "Cargando bsnes incluido y ROM…"
         val started = LibretroVideoBridge.startSnes(
             core.absolutePath, rom.absolutePath, filesDir.absolutePath, video
         )
