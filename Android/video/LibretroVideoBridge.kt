@@ -1,16 +1,21 @@
 package org.safjran.n64plus.video
 
-/**
- * Hooks an already-loaded libretro core to the Android video surface.
- * Pass the native handle returned by dlopen() for the bsnes core.
- */
+/** Native Libretro host for the bsnes SNES core. */
 class LibretroVideoBridge private constructor() {
     companion object {
-        init {
-            System.loadLibrary("n64plus_video")
-        }
+        init { System.loadLibrary("n64plus_video") }
 
+        /** Loads an Android bsnes core and ROM, then runs retro_run() on a worker thread. */
         @JvmStatic
-        external fun attachCore(coreHandle: Long, surface: EmulatorVideoSurface): Boolean
+        external fun startSnes(
+            corePath: String,
+            romPath: String,
+            dataDirectory: String,
+            surface: EmulatorVideoSurface
+        ): Boolean
+
+        /** Stops emulation, unloads the game and closes the core. */
+        @JvmStatic
+        external fun stopSnes()
     }
 }
