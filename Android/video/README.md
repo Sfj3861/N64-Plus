@@ -66,4 +66,4 @@ The ROM must be accessible as a normal filesystem file. For special bsnes conten
 - The bsnes core itself must be built for Android and packaged separately.
 - CI is being extended to build a debug APK and package the arm64 native bridge. No physical-device runtime test has been performed.
 
-**Status:** the native frame path and host lifecycle are implemented in source, but actual on-device video is not yet verified. Do not treat this prototype as a working APK yet.
+**Status:** the Android app shell and native frame path are implemented in source. The build workflow is validating the APK; actual on-device video is not yet verified. Do not treat this prototype as a working APK yet.
