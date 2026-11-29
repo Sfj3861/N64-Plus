@@ -21,6 +21,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+    sourceSets.getByName("main").java.srcDir("../video")
     externalNativeBuild {
         cmake {
             path = file("../video/CMakeLists.txt")
