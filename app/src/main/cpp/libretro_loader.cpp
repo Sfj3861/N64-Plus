@@ -315,3 +315,4 @@ Java_com_sfj_n64plus_EmulatorActivity_nativeStop(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(coreMutex);
     releaseCore();
 }
+\nextern "C" JNIEXPORT jstring JNICALL\nJava_com_sfj_n64plus_EmulatorActivity_nativeGetLastError(JNIEnv* env, jobject) {\n    return env->NewStringUTF(lastError.c_str());\n}\n
