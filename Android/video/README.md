@@ -27,7 +27,7 @@ cmake --build build/android-video
 
 A GitHub Actions workflow also checks that the native bridge compiles for `arm64-v8a`.
 
-The application must separately compile/package the bsnes Libretro core as an Android shared library. The bridge does not compile the emulator core itself.
+The GitHub Actions Android build now compiles the vendored bsnes Libretro target with the NDK for arm64-v8a, renames the resulting `libretro.so` to `libbsnes.so`, and packages it in the APK under `lib/arm64-v8a/`. The Activity loads this packaged core automatically; users only select a ROM.
 
 ## Kotlin integration
 
@@ -62,8 +62,8 @@ The ROM must be accessible as a normal filesystem file. For special bsnes conten
 - Input currently returns neutral state; controller/keyboard mapping is not implemented.
 - Audio callbacks currently discard samples; Android audio output is not implemented.
 - Core option values, content archives, save states and several optional environment interfaces are not implemented.
-- A minimal Android app module and Activity now exist: users can select an Android bsnes `.so`, select an extracted ROM, start the core and view its output surface.
-- The bsnes core itself must be built for Android and packaged separately.
+- A minimal Android app module and Activity now exist: the bsnes core is intended to be bundled in the APK, so users select an extracted ROM, start the core and view its output surface.
+- The workflow builds and packages the bsnes core for arm64-v8a; the APK build must pass before the packaged binary is considered verified.
 - CI is being extended to build a debug APK and package the arm64 native bridge. No physical-device runtime test has been performed.
 
 **Status:** the Android app shell and native frame path are implemented in source. The build workflow is validating the APK; actual on-device video is not yet verified. Do not treat this prototype as a working APK yet.
