@@ -270,6 +270,31 @@ class EmulatorActivity : Activity(), SurfaceHolder.Callback {
     }
 
     @Throws(IOException::class)
+    private fun extractBundledCore(): File {
+        val entryName = "lib/arm64-v8a/libretro_snes.so"
+        val directory = File(filesDir, "cores")
+        if (!directory.exists() && !directory.mkdirs()) throw IOException("Could not create core directory")
+        val target = File(directory, "libretro_snes.so")
+        val apk = File(applicationInfo.sourceDir)
+        ZipFile(apk).use { zip ->
+            val entry = zip.getEntry(entryName) ?: throw IOException("Core entry missing in APK: $entryName")
+            val temporary = File(directory, "core.tmp")
+            zip.getInputStream(entry).use { input -> temporary.outputStream().use { output -> input.copyTo(output) } }
+            if (entry.size > 0 && temporary.length() != entry.size) {
+                temporary.delete()
+                throw IOException("Core extraction size mismatch")
+            }
+            if (target.exists()) target.delete()
+            if (!temporary.renameTo(target)) {
+                temporary.copyTo(target, overwrite = true)
+                temporary.delete()
+            }
+        }
+        if (!target.isFile || target.length() == 0L) throw IOException("Extracted core is missing or empty")
+        return target
+    }
+
+    @Throws(IOException::class)
     private fun stageContent(uri: Uri, extension: String): File {
         val directory = File(cacheDir, "content").apply {
             if (!exists() && !mkdirs()) throw IOException("Could not create private content directory.")
