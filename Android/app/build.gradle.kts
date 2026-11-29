@@ -16,6 +16,11 @@ android {
         externalNativeBuild { cmake { cppFlags += listOf("-std=c++17") } }
     }
     buildTypes { release { isMinifyEnabled = false } }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
