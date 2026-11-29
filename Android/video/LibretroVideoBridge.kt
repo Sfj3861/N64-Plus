@@ -14,6 +14,10 @@ class LibretroVideoBridge private constructor() {
             surface: EmulatorVideoSurface
         ): Boolean
 
+        /** Returns the most recent native startup error, or an empty string. */
+        @JvmStatic
+        external fun lastError(): String
+
         /** Stops emulation, unloads the game and closes the core. */
         @JvmStatic
         external fun stopSnes()
