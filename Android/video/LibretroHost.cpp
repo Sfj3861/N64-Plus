@@ -19,7 +19,7 @@ using init_fn=void(*)(); using load_fn=bool(*)(const retro_game_info*); using ru
 using void_fn=void(*)(); using version_fn=unsigned(*)();
 set_env env_fn; set_video video_fn; set_audio audio_fn; set_batch batch_fn; set_poll poll_fn; set_state state_fn;
 init_fn init_core; load_fn load_game; run_fn run_core; void_fn unload_game,deinit_core; version_fn api_version;
-std::string data_dir;
+std::string data_dir; bool core_initialized=false; bool game_loaded=false;
 template<class T> bool get(T& p,const char* n){p=(T)dlsym(core,n);if(!p)LOGE("Missing symbol %s",n);return p!=nullptr;}
 bool environment(unsigned cmd,void* data){
  switch(cmd){
@@ -46,7 +46,7 @@ void video(const void* data,unsigned w,unsigned h,size_t pitch){
 }
 void cleanup(JNIEnv* e){
  running=false;if(worker.joinable())worker.join();
- if(core){if(unload_game)unload_game();if(deinit_core)deinit_core();dlclose(core);core=nullptr;}
+ if(core){if(game_loaded&&unload_game)unload_game();game_loaded=false;if(core_initialized&&deinit_core)deinit_core();core_initialized=false;dlclose(core);core=nullptr;}
  if(surface&&e){e->DeleteGlobalRef(surface);surface=nullptr;}submit=nullptr;
 }
 }
@@ -61,7 +61,7 @@ Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,js
  jclass cls=e->GetObjectClass(view);submit=e->GetMethodID(cls,"submitXrgb8888","([III)V");e->DeleteLocalRef(cls);
  if(!submit){cleanup(e);return JNI_FALSE;}surface=e->NewGlobalRef(view);
  const char* d=e->GetStringUTFChars(dir,nullptr);data_dir=d;e->ReleaseStringUTFChars(dir,d);
- env_fn(environment);video_fn(video);audio_fn(audio);batch_fn(audio_batch);poll_fn(poll);state_fn(input);init_core();
+ env_fn(environment);video_fn(video);audio_fn(audio);batch_fn(audio_batch);poll_fn(poll);state_fn(input);init_core();core_initialized=true;
  const char* r=e->GetStringUTFChars(romPath,nullptr);retro_game_info game{};game.path=r;bool loaded=load_game(&game);e->ReleaseStringUTFChars(romPath,r);
  if(!loaded){cleanup(e);return JNI_FALSE;}
  running=true;worker=std::thread([]{while(running.load())run_core();});return JNI_TRUE;
