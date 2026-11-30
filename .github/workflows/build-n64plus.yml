@@ -81,3 +81,5 @@ jobs:
 # Retry after SDK bootstrap fix.
 
 # Build retry with corrected SDK manager discovery.
+
+# Retry with explicit bundle variant task.
