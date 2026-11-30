@@ -7,6 +7,7 @@ on:
       - lemuroid-migration
     paths:
       - ".github/workflows/build-n64plus.yml"
+      - "multiplayer/**"
 
 permissions:
   contents: read
@@ -28,12 +29,6 @@ jobs:
           submodules: recursive
           fetch-depth: 1
 
-      - name: Verify bundled cores submodule
-        working-directory: Lemuroid
-        run: |
-          test -f lemuroid-cores/bundled-cores/build.gradle.kts
-          find lemuroid-cores -type f \( -name '*.so' -o -name '*.aar' \) | head -40
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -49,12 +44,39 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Set up Gradle 8.10.2
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
 
-      - name: Apply N64 Plus application branding
+      - name: Inject N64 Plus multiplayer UI
+        working-directory: Lemuroid
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer
+          cp ../multiplayer/MultiplayerActivity.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/MultiplayerActivity.kt
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest=Path('lemuroid-app/src/main/AndroidManifest.xml')
+          s=manifest.read_text()
+          marker='        <activity\n            android:name="com.swordfish.lemuroid.app.mobile.feature.main.MainActivity"'
+          activity='''        <activity android:name="com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity" android:exported="false" />\n\n'''
+          if 'feature.multiplayer.MultiplayerActivity' not in s:
+              s=s.replace(marker,activity+marker)
+          manifest.write_text(s)
+          p=Path('lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/main/MainActivity.kt')
+          s=p.read_text()
+          if 'FloatingActionButton' not in s:
+              s=s.replace('import androidx.compose.material3.ExperimentalMaterial3Api','import androidx.compose.material3.ExperimentalMaterial3Api\nimport androidx.compose.material3.FloatingActionButton\nimport androidx.compose.material3.Text\nimport android.content.Intent')
+          needle='                bottomBar = { MainNavigationBar(currentRoute, navController) },'
+          replacement=needle+'\n                floatingActionButton = { FloatingActionButton(onClick = { startActivity(Intent(this@MainActivity, com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity::class.java)) }) { Text("Multiplayer") } },'
+          if 'floatingActionButton = { FloatingActionButton' not in s:
+              s=s.replace(needle,replacement)
+          p.write_text(s)
+          PY
+
+      - name: Apply N64 Plus branding
         working-directory: Lemuroid
         shell: bash
         run: |
@@ -75,11 +97,3 @@ jobs:
           path: Lemuroid/lemuroid-app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
-
-# Trigger build workflow from branch update.
-
-# Retry after SDK bootstrap fix.
-
-# Build retry with corrected SDK manager discovery.
-
-# Retry with explicit bundle variant task.
