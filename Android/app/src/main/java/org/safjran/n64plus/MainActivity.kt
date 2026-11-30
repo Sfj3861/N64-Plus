@@ -32,13 +32,13 @@ class MainActivity:Activity(){
  }}
  private fun startMonitoring(){monitoring=true;lastFrames=0L;lastSampleTime=0L;handler.removeCallbacks(monitorTask);handler.post(monitorTask)}
  private fun stopMonitoring(){monitoring=false;handler.removeCallbacks(monitorTask)}
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=Color.BLACK;window.navigationBarColor=Color.BLACK;video=EmulatorVideoSurface(this)
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.statusBarColor=Color.BLACK;window.navigationBarColor=Color.BLACK;hideSystemBars();video=EmulatorVideoSurface(this)
   status=TextView(this).apply{text="Core bsnes listo. Selecciona una ROM SNES.";setTextColor(Color.WHITE);textSize=14f;gravity=Gravity.CENTER;setPadding(12,8,12,8)}
   val choose=Button(this).apply{text="Elegir ROM";setOnClickListener{chooseFile(2)}};val start=Button(this).apply{text="Iniciar SNES";setOnClickListener{startEmulation()}}
   val stop=Button(this).apply{text="Detener";setOnClickListener{stopMonitoring();LibretroVideoBridge.stopSnes();status.text="Emulación detenida."}}
   val test=Button(this).apply{text="Test de pantalla";setOnClickListener{video.submitTestPattern();status.text="Patrón de prueba · "+video.diagnostics()}}
   val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;addView(choose,LinearLayout.LayoutParams(0,-2,1f));addView(start,LinearLayout.LayoutParams(0,-2,1f));addView(stop,LinearLayout.LayoutParams(0,-2,1f));addView(test,LinearLayout.LayoutParams(0,-2,1f))}
-  fun gameButton(label:String,id:Int):Button{ return Button(this).apply{text=label;setOnTouchListener{_,event->when(event.action){MotionEvent.ACTION_DOWN,MotionEvent.ACTION_POINTER_DOWN->LibretroVideoBridge.setButton(id,true);MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_UP->LibretroVideoBridge.setButton(id,false)};true}} }
+  fun gameButton(label:String,id:Int):Button{ return Button(this).apply{text=label;isAllCaps=false;setOnTouchListener{view,event->when(event.actionMasked){MotionEvent.ACTION_DOWN->{view.isPressed=true;LibretroVideoBridge.setButton(id,true)};MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL->{view.isPressed=false;LibretroVideoBridge.setButton(id,false)}};true}} }
   fun row(vararg buttons:Button)=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;buttons.forEach{addView(it,LinearLayout.LayoutParams(0,-1,1f))}}
   val pad=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(row(gameButton("↑",4),gameButton("Y",1),gameButton("X",9),gameButton("L",10)));addView(row(gameButton("←",6),gameButton("↓",5),gameButton("→",7),gameButton("B",0),gameButton("A",8),gameButton("R",11)));addView(row(gameButton("Select",2),gameButton("Start",3)))}
   val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.BLACK);addView(status,LinearLayout.LayoutParams(-1,-2));addView(controls,LinearLayout.LayoutParams(-1,-2));addView(video,LinearLayout.LayoutParams(-1,0,1f));addView(pad,LinearLayout.LayoutParams(-1,180))};setContentView(root)
@@ -56,5 +56,5 @@ class MainActivity:Activity(){
   if(!tmp.renameTo(dest)){tmp.copyTo(dest,overwrite=true);tmp.delete()};if(!dest.setReadable(true,false)||dest.length()==0L)throw IllegalStateException("Core extraído inválido.");return dest}
  private fun startEmulation(){stopMonitoring();val rom=romFile;val core=try{resolveBundledCore()}catch(e:Exception){status.text="No se pudo extraer bsnes: "+(e.message?: "error");return}
   if(rom==null){status.text="Primero selecciona una ROM SNES.";return};status.text="Cargando bsnes y ROM…";val started=LibretroVideoBridge.startSnes(core.absolutePath,rom.absolutePath,filesDir.absolutePath,video);if(started)startMonitoring()else status.text="No se pudo iniciar: "+LibretroVideoBridge.lastError()}
- override fun onDestroy(){stopMonitoring();LibretroVideoBridge.stopSnes();super.onDestroy()}
+ override fun onWindowFocusChanged(hasFocus:Boolean){super.onWindowFocusChanged(hasFocus);if(hasFocus)hideSystemBars()}\n private fun hideSystemBars(){window.decorView.systemUiVisibility=(android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE)}\n override fun onDestroy(){stopMonitoring();LibretroVideoBridge.stopSnes();super.onDestroy()}
 }
