@@ -1,0 +1,71 @@
+name: Build N64 Plus (Lemuroid)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - lemuroid-migration
+    paths:
+      - ".github/workflows/build-n64plus.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout N64 Plus
+        uses: actions/checkout@v4
+
+      - name: Checkout Lemuroid with its cores submodule
+        uses: actions/checkout@v4
+        with:
+          repository: Swordfish90/Lemuroid
+          ref: master
+          path: Lemuroid
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Verify bundled cores submodule
+        working-directory: Lemuroid
+        run: |
+          test -f lemuroid-cores/bundled-cores/build.gradle.kts
+          find lemuroid-cores -type f \( -name '*.so' -o -name '*.aar' \) | head -40
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Apply N64 Plus application branding
+        working-directory: Lemuroid
+        shell: bash
+        run: |
+          set -euo pipefail
+          sed -i 's/applicationId = "com.swordfish.lemuroid"/applicationId = "com.sfj3861.n64plus"/' lemuroid-app/build.gradle.kts
+          find lemuroid-app/src -type f -name strings.xml -print0 | while IFS= read -r -d '' f; do
+            sed -i 's/<string name="app_name">Lemuroid<\/string>/<string name="app_name">N64 Plus<\/string>/' "$f"
+          done
+
+      - name: Build debug APK
+        working-directory: Lemuroid
+        run: gradle :lemuroid-app:assembleFreeDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: N64-Plus-debug
+          path: Lemuroid/lemuroid-app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14
