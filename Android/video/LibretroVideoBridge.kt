@@ -14,7 +14,11 @@ class LibretroVideoBridge private constructor() {
             surface: EmulatorVideoSurface
         ): Boolean
 
-        /** Updates the SNES joypad button state. */\n        @JvmStatic\n        external fun setButton(button: Int, pressed: Boolean)\n\n        /** Returns the most recent native startup error, or an empty string. */
+        /** Updates the SNES joypad button state. */
+        @JvmStatic
+        external fun setButton(button: Int, pressed: Boolean)
+
+        /** Returns the most recent native startup error, or an empty string. */
         @JvmStatic
         external fun lastError(): String
 
