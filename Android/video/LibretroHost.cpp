@@ -82,7 +82,8 @@ Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,js
 }
 extern "C" JNIEXPORT void JNICALL
 Java_org_safjran_n64plus_video_LibretroVideoBridge_stopSnes(JNIEnv* e,jclass){std::lock_guard<std::mutex> g(lock);cleanup(e);}
-extern "C" JNIEXPORT void JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_setButton(JNIEnv*,jclass,jint button,jboolean pressed){if(button>=0&&button<16){uint16_t bit=(uint16_t)(1u<<button);if(pressed)joypad_mask.fetch_or(bit);else joypad_mask.fetch_and((uint16_t)~bit);}}\nextern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_lastError(JNIEnv* e,jclass){return e->NewStringUTF(last_error.c_str());}
+extern "C" JNIEXPORT void JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_setButton(JNIEnv*,jclass,jint button,jboolean pressed){if(button>=0&&button<16){uint16_t bit=(uint16_t)(1u<<button);if(pressed)joypad_mask.fetch_or(bit);else joypad_mask.fetch_and((uint16_t)~bit);}}
+extern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_lastError(JNIEnv* e,jclass){return e->NewStringUTF(last_error.c_str());}
 extern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_getStats(JNIEnv* e,jclass){
  std::ostringstream out;out<<"run_entered="<<run_entered.load()<<";run_completed="<<run_completed.load()<<";video_callbacks="<<video_callbacks.load()<<";frames_delivered="<<frames_delivered.load()<<";rejected_frames="<<rejected_frames.load()<<";jni_errors="<<jni_errors.load()<<";size="<<last_width.load()<<"x"<<last_height.load();
  return e->NewStringUTF(out.str().c_str());
