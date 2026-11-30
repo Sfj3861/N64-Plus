@@ -52,5 +52,5 @@ class MainActivity:Activity(){
   if(!tmp.renameTo(dest)){tmp.copyTo(dest,overwrite=true);tmp.delete()};if(!dest.setReadable(true,false)||dest.length()==0L)throw IllegalStateException("Core extraído inválido.");return dest}
  private fun startEmulation(){stopMonitoring();val rom=romFile;val core=try{resolveBundledCore()}catch(e:Exception){status.text="No se pudo extraer bsnes: "+(e.message?: "error");return}
   if(rom==null){status.text="Primero selecciona una ROM SNES.";return};status.text="Cargando bsnes y ROM…";val started=LibretroVideoBridge.startSnes(core.absolutePath,rom.absolutePath,filesDir.absolutePath,video);if(started)startMonitoring()else status.text="No se pudo iniciar: "+LibretroVideoBridge.lastError()}
- override fun onDestroy(){stopMonitoring();LibretroVideoBridge.stopSnes();video.stopAudio();super.onDestroy()}
+ override fun onDestroy(){stopMonitoring();LibretroVideoBridge.stopSnes();super.onDestroy()}
 }
