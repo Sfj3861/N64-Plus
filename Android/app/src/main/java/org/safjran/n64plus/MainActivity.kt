@@ -6,7 +6,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.OpenableColumns
-import android.view.Gravity
+import android.view.Gravity\nimport android.view.MotionEvent
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -37,7 +37,10 @@ class MainActivity:Activity(){
   val stop=Button(this).apply{text="Detener";setOnClickListener{stopMonitoring();LibretroVideoBridge.stopSnes();status.text="Emulación detenida."}}
   val test=Button(this).apply{text="Test de pantalla";setOnClickListener{video.submitTestPattern();status.text="Patrón de prueba · "+video.diagnostics()}}
   val controls=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;addView(choose,LinearLayout.LayoutParams(0,-2,1f));addView(start,LinearLayout.LayoutParams(0,-2,1f));addView(stop,LinearLayout.LayoutParams(0,-2,1f));addView(test,LinearLayout.LayoutParams(0,-2,1f))}
-  val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.BLACK);addView(status,LinearLayout.LayoutParams(-1,-2));addView(controls,LinearLayout.LayoutParams(-1,-2));addView(video,LinearLayout.LayoutParams(-1,0,1f))};setContentView(root)
+  fun gameButton(label:String,id:Int):Button{ return Button(this).apply{text=label;setOnTouchListener{_,event->when(event.action){MotionEvent.ACTION_DOWN,MotionEvent.ACTION_POINTER_DOWN->LibretroVideoBridge.setButton(id,true);MotionEvent.ACTION_UP,MotionEvent.ACTION_CANCEL,MotionEvent.ACTION_POINTER_UP->LibretroVideoBridge.setButton(id,false)};true}} }
+  fun row(vararg buttons:Button)=LinearLayout(this).apply{orientation=LinearLayout.HORIZONTAL;buttons.forEach{addView(it,LinearLayout.LayoutParams(0,-1,1f))}}
+  val pad=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;addView(row(gameButton("↑",4),gameButton("Y",1),gameButton("X",9),gameButton("L",10)));addView(row(gameButton("←",6),gameButton("↓",5),gameButton("→",7),gameButton("B",0),gameButton("A",8),gameButton("R",11)));addView(row(gameButton("Select",2),gameButton("Start",3)))}
+  val root=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(Color.BLACK);addView(status,LinearLayout.LayoutParams(-1,-2));addView(controls,LinearLayout.LayoutParams(-1,-2));addView(video,LinearLayout.LayoutParams(-1,0,1f));addView(pad,LinearLayout.LayoutParams(-1,180))};setContentView(root)
  }
  private fun chooseFile(request:Int){val intent=Intent(Intent.ACTION_OPEN_DOCUMENT).apply{addCategory(Intent.CATEGORY_OPENABLE);type="*/*"};startActivityForResult(intent,request)}
  @Deprecated("Legacy result API retained to avoid an extra AndroidX dependency")
