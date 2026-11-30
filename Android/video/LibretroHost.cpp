@@ -24,7 +24,7 @@ set_env env_fn; set_video video_fn; set_audio audio_fn; set_batch batch_fn; set_
 init_fn init_core; load_fn load_game; run_fn run_core; void_fn unload_game,deinit_core; version_fn api_version;
 std::string data_dir; std::atomic<double> target_fps{60.0}; std::string last_error; bool core_initialized=false; bool game_loaded=false;
 std::atomic<uint64_t> run_entered{0}, run_completed{0}, video_callbacks{0}, frames_delivered{0}, rejected_frames{0}, jni_errors{0};
-std::atomic<unsigned> last_width{0}, last_height{0};
+std::atomic<unsigned> last_width{0}, last_height{0}; std::atomic<uint16_t> joypad_mask{0};
 template<class T> bool get(T& p,const char* n){p=(T)dlsym(core,n);if(!p)LOGE("Missing symbol %s",n);return p!=nullptr;}
 bool environment(unsigned cmd,void* data){
  switch(cmd){
@@ -41,7 +41,7 @@ bool environment(unsigned cmd,void* data){
  default:return false;
  }}
 void audio(int16_t,int16_t){} size_t audio_batch(const int16_t*,size_t n){return n;}
-void poll(){} int16_t input(unsigned,unsigned,unsigned,unsigned){return 0;}
+void poll(){} int16_t input(unsigned port,unsigned device,unsigned index,unsigned id){if(port!=0||device!=RETRO_DEVICE_JOYPAD||index!=0||id>=16)return 0;return (joypad_mask.load()&(1u<<id))?1:0;}
 void video(const void* data,unsigned w,unsigned h,size_t pitch){
  video_callbacks.fetch_add(1);
  if(!data||data==RETRO_HW_FRAME_BUFFER_VALID||!vm||!surface||!submit||!w||!h||w>4096||h>4096||pitch<(size_t)w*4||(uint64_t)w*h>16000000){rejected_frames.fetch_add(1);return;}
@@ -65,7 +65,7 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* v,void*){vm=v;return JNI_VE
 extern "C" JNIEXPORT jboolean JNICALL
 Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,jstring corePath,jstring romPath,jstring dir,jobject view){
  std::lock_guard<std::mutex> g(lock);cleanup(e);last_error.clear();target_fps.store(60.0);
- run_entered.store(0);run_completed.store(0);video_callbacks.store(0);frames_delivered.store(0);rejected_frames.store(0);jni_errors.store(0);last_width.store(0);last_height.store(0);
+ joypad_mask.store(0);run_entered.store(0);run_completed.store(0);video_callbacks.store(0);frames_delivered.store(0);rejected_frames.store(0);jni_errors.store(0);last_width.store(0);last_height.store(0);
  if(!corePath||!romPath||!dir||!view){last_error="Missing core, ROM, data directory or video surface";return JNI_FALSE;}
  const char* c=e->GetStringUTFChars(corePath,nullptr);core=dlopen(c,RTLD_NOW|RTLD_LOCAL);e->ReleaseStringUTFChars(corePath,c);
  if(!core){const char* err=dlerror();last_error=err?err:"dlopen failed";LOGE("dlopen failed: %s",last_error.c_str());return JNI_FALSE;}
@@ -82,7 +82,7 @@ Java_org_safjran_n64plus_video_LibretroVideoBridge_startSnes(JNIEnv* e,jclass,js
 }
 extern "C" JNIEXPORT void JNICALL
 Java_org_safjran_n64plus_video_LibretroVideoBridge_stopSnes(JNIEnv* e,jclass){std::lock_guard<std::mutex> g(lock);cleanup(e);}
-extern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_lastError(JNIEnv* e,jclass){return e->NewStringUTF(last_error.c_str());}
+extern "C" JNIEXPORT void JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_setButton(JNIEnv*,jclass,jint button,jboolean pressed){if(button>=0&&button<16){uint16_t bit=(uint16_t)(1u<<button);if(pressed)joypad_mask.fetch_or(bit);else joypad_mask.fetch_and((uint16_t)~bit);}}\nextern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_lastError(JNIEnv* e,jclass){return e->NewStringUTF(last_error.c_str());}
 extern "C" JNIEXPORT jstring JNICALL Java_org_safjran_n64plus_video_LibretroVideoBridge_getStats(JNIEnv* e,jclass){
  std::ostringstream out;out<<"run_entered="<<run_entered.load()<<";run_completed="<<run_completed.load()<<";video_callbacks="<<video_callbacks.load()<<";frames_delivered="<<frames_delivered.load()<<";rejected_frames="<<rejected_frames.load()<<";jni_errors="<<jni_errors.load()<<";size="<<last_width.load()<<"x"<<last_height.load();
  return e->NewStringUTF(out.str().c_str());
