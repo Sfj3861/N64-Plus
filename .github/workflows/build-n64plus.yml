@@ -69,3 +69,5 @@ jobs:
           path: Lemuroid/lemuroid-app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
+
+# Trigger build workflow from branch update.
