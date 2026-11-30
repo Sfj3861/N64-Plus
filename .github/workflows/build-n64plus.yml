@@ -79,3 +79,5 @@ jobs:
 # Trigger build workflow from branch update.
 
 # Retry after SDK bootstrap fix.
+
+# Build retry with corrected SDK manager discovery.
