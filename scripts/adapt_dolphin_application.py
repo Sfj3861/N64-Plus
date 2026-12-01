@@ -44,7 +44,7 @@ def main() -> None:
     dolphin_application.unlink()
 
     # Update every Kotlin source reference to the old Application singleton.
-    for source in (dolphin_app / "java").rglob("*.kt"):
+    for source in list((dolphin_app / "java").rglob("*.kt")) + list((dolphin_app / "java").rglob("*.java")):
         content = source.read_text(encoding="utf-8")
         content = content.replace(
             f"import {DOLPHIN_PACKAGE}.DolphinApplication",
