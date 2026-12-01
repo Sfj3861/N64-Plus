@@ -58,6 +58,7 @@ jobs:
           cp ../multiplayer/MultiplayerActivity.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/MultiplayerActivity.kt
           cp ../multiplayer/BluetoothControllerTransport.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/BluetoothControllerTransport.kt
           cp ../multiplayer/EmulatorFpsMonitor.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/EmulatorFpsMonitor.kt
+          cp ../multiplayer/BluetoothInputBridge.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/BluetoothInputBridge.kt
           python3 - <<'PY'
           from pathlib import Path
           manifest=Path('lemuroid-app/src/main/AndroidManifest.xml')
@@ -86,6 +87,26 @@ jobs:
           if 'floatingActionButton = { FloatingActionButton' not in s:
               s=s.replace(needle,replacement)
           p.write_text(s)
+
+          # Route remote Bluetooth controller events into the active Libretro view.
+          input_file=Path('lemuroid-app/src/main/java/com/swordfish/lemuroid/app/shared/game/viewmodel/GameViewModelInput.kt')
+          input_source=input_file.read_text()
+          lifecycle_hook='''        owner.launchOnState(Lifecycle.State.CREATED) {
+              com.swordfish.lemuroid.app.mobile.feature.multiplayer.BluetoothInputBridge.events.collect { event ->
+                  retroGameView.retroGameView?.sendKeyEvent(event.action, event.keyCode, event.port)
+              }
+          }
+
+  '''
+          if 'BluetoothInputBridge.events.collect' not in input_source:
+              input_source=input_source.replace('''    override fun onCreate(owner: LifecycleOwner) {
+          super.onCreate(owner)
+
+  ''','''    override fun onCreate(owner: LifecycleOwner) {
+          super.onCreate(owner)
+
+  ''' + lifecycle_hook)
+          input_file.write_text(input_source)
           PY
 
       - name: Apply N64 Plus branding
