@@ -26,7 +26,7 @@ jobs:
       - name: Checkout pinned Dolphin source
         run: |
           set -euo pipefail
-          git submodule update --init --recursive third_party/dolphin
+          git -c protocol.version=2 submodule update --init --recursive --depth 1 --jobs 8 third_party/dolphin
           test -f third_party/dolphin/Source/Android/app/build.gradle.kts
           git -C third_party/dolphin rev-parse HEAD
 
