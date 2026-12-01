@@ -18,7 +18,7 @@ if "android.permission.BLUETOOTH_CONNECT" not in source:
         raise SystemExit("Manifest root tag is incomplete")
     source = source[:end + 1] + "\n" + permissions + source[end + 1:]
 
-activity_marker = '        <activity\n            android:name="com.swordfish.lemuroid.app.mobile.feature.main.MainActivity"'
+activity_marker = "        <activity" + chr(10) + '            android:name="com.swordfish.lemuroid.app.mobile.feature.main.MainActivity"'
 activity_entry = """        <activity android:name="com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity" android:exported="false" />
 
 """
