@@ -29,7 +29,7 @@ BUILD_GRADLE = r'''plugins {
 
 android {
     namespace = "org.dolphinemu.dolphinemu"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = "30.0.15729638"
 
     defaultConfig {
@@ -143,6 +143,16 @@ def adapt_application() -> None:
             "import org.dolphinemu.dolphinemu.DolphinApplication",
             "import org.dolphinemu.dolphinemu.DolphinRuntime",
         )
+        # In a library module, dependency resources are not re-exported through
+        # this module's generated R class. Qualify those references explicitly.
+        content = content.replace("R.attr.colorSurface", "com.google.android.material.R.attr.colorSurface")
+        content = content.replace("R.id.title_text", "androidx.leanback.R.id.title_text")
+        content = content.replace(
+            "R.layout.support_simple_spinner_dropdown_item",
+            "androidx.appcompat.R.layout.support_simple_spinner_dropdown_item",
+        )
+        content = content.replace("R.id.nnf_button_ok", "com.nononsenseapps.filepicker.R.id.nnf_button_ok")
+        content = content.replace("R.id.nnf_button_cancel", "com.nononsenseapps.filepicker.R.id.nnf_button_cancel")
         content = content.replace("DolphinApplication.getAppContext()", "DolphinRuntime.getAppContext()")
         content = content.replace("DolphinApplication.getAppActivity()", "DolphinRuntime.getAppActivity()")
         content = content.replace("BuildConfig.APPLICATION_ID", "DolphinRuntime.getAppContext().packageName")
