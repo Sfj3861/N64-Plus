@@ -131,9 +131,7 @@ jobs:
 
   '''
           if 'val fpsLabel = if (showFps.value)' not in game_source:
-              game_source=game_source.replace('''        val isLoading =
-  ''', fps_overlay + '''        val isLoading =
-  ''', 1)
+              game_source=game_source.replace('        val isLoading =', fps_overlay + '        val isLoading =', 1)
           game_screen.write_text(game_source)
 
           # Route remote Bluetooth controller events into the active Libretro view.
