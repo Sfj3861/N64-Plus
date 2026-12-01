@@ -1,94 +1,172 @@
 package com.swordfish.lemuroid.app.mobile.feature.multiplayer
 
+import android.Manifest
 import android.app.Activity
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
-import android.view.View
-import android.widget.*
-import java.net.ServerSocket
-import java.net.Socket
-import kotlin.concurrent.thread
-import kotlin.random.Random
+import android.view.MotionEvent
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 
+/** Bluetooth Classic controller UI. Devices must be paired in Android settings first. */
 class MultiplayerActivity : Activity() {
-    private val port = 38765
-    private var server: ServerSocket? = null
-    private var sessionCode = ""
+    private var transport: BluetoothControllerTransport? = null
+    private var adapter: BluetoothAdapter? = null
     private var status: TextView? = null
-    private var sockets = mutableListOf<Socket>()
+    private var pendingPermissionAction: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        showStart()
+        adapter = BluetoothAdapter.getDefaultAdapter()
+        showHome()
     }
-    private fun base(): LinearLayout {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(36,36,36,36) }
-        root.setBackgroundColor(0xff10131c.toInt())
-        return root
+
+    private fun root() = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(24, 28, 24, 28)
+        setBackgroundColor(0xff10131c.toInt())
     }
-    private fun label(text: String, size: Float = 18f): TextView = TextView(this).apply {
-        this.text=text; textSize=size; setTextColor(0xffffffff.toInt()); setPadding(0,12,0,12)
+
+    private fun text(value: String, size: Float = 17f) = TextView(this).apply {
+        text = value
+        textSize = size
+        setTextColor(0xffffffff.toInt())
+        setPadding(0, 10, 0, 10)
     }
-    private fun button(text:String, action:()->Unit)=Button(this).apply { this.text=text; setOnClickListener{action()} }
-    private fun showStart() {
-        val root=base()
-        root.addView(label("N64 PLUS • MULTIPLAYER",26f))
-        root.addView(label("Elige cómo usar tus dispositivos."))
-        root.addView(button("1 dispositivo — Emulador") { finish() })
-        root.addView(button("2+ dispositivos") { showRoles() })
-        setContentView(root)
+
+    private fun action(value: String, onClick: () -> Unit) = Button(this).apply {
+        text = value
+        setOnClickListener { onClick() }
     }
-    private fun showRoles(){
-        val root=base(); root.addView(label("MULTIDISPOSITIVO",24f))
-        root.addView(button("Crear partida (Host)") { createHost(root) })
-        root.addView(button("Unirse (Controller)") { joinScreen() })
-        root.addView(button("Volver") { showStart() })
-        setContentView(root)
+
+    private fun showHome() {
+        val page = root()
+        page.addView(text("N64 PLUS · MULTIPLAYER", 25f))
+        page.addView(text("Usa otro móvil como mando mediante Bluetooth."))
+        if (adapter == null) {
+            page.addView(text("Este dispositivo no tiene Bluetooth."))
+        } else {
+            page.addView(action("Crear partida · Host") { requestBluetoothPermission { startHost() } })
+            page.addView(action("Usar como mando · Controller") {
+                requestBluetoothPermission { showPairedDevices() }
+            })
+        }
+        page.addView(action("Cerrar") { finish() })
+        setContentView(page)
     }
-    private fun createHost(root:LinearLayout){
-        thread {
-            try {
-                server=ServerSocket(port)
-                sessionCode=(1000..9999).random().toString()
-                runOnUiThread {
-                    root.removeAllViews()
-                    root.addView(label("SESIÓN HOST",24f))
-                    root.addView(label("Código: $sessionCode",32f))
-                    root.addView(label("Esperando dispositivos…"))
-                    status=label("0 dispositivos conectados")
-                    root.addView(status)
-                    root.addView(button("Cancelar sesión"){ server?.close(); showRoles() })
-                }
-                while(server?.isClosed==false){
-                    val socket=server!!.accept()
-                    sockets.add(socket)
-                    thread { try {
-                        val input=socket.getInputStream().bufferedReader()
-                        while(true){ val msg=input.readLine() ?: break; runOnUiThread { status?.text="Mensaje de dispositivo: $msg" } }
-                    } catch(_:Exception){} }
-                    runOnUiThread { status?.text="${sockets.size} dispositivo(s) conectado(s)" }
-                }
-            }catch(_:Exception){runOnUiThread{status?.text="Sesión cerrada"}}
+
+    private fun requestBluetoothPermission(ready: () -> Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingPermissionAction = ready
+            requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), 410)
+        } else ready()
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 410) {
+            val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+            val action = pendingPermissionAction
+            pendingPermissionAction = null
+            if (granted) action?.invoke() else showMessage("Permiso Bluetooth denegado.")
         }
     }
-    private fun joinScreen(){
-        val root=base(); root.addView(label("UNIR DISPOSITIVO",24f))
-        val code=EditText(this).apply { hint="Código de 4 cifras"; inputType=2; setTextColor(-1) }
-        root.addView(code)
-        val state=label("Introduce el código del Host.")
-        root.addView(state)
-        root.addView(button("Conectar"){
-            val value=code.text.toString()
-            if(value.length!=4){state.text="Código inválido";return@button}
-            thread {
-                try{
-                    // First version uses LAN address entered by the user; session discovery is not yet implemented.
-                    runOnUiThread { state.text="Para conectar, ambos dispositivos deben estar en la misma red. La búsqueda automática aún está pendiente." }
-                }catch(_:Exception){runOnUiThread{state.text="No se pudo conectar"}}
-            }
-        })
-        root.addView(button("Volver"){showRoles()})
-        setContentView(root)
+
+    private fun startHost() {
+        val bt = adapter ?: return showMessage("Bluetooth no disponible.")
+        if (!bt.isEnabled) return showMessage("Activa Bluetooth en los ajustes del dispositivo.")
+        val page = root()
+        page.addView(text("PARTIDA BLUETOOTH", 24f))
+        page.addView(text("Host activo. Empareja los móviles desde los ajustes Bluetooth."))
+        status = text("Esperando mandos…")
+        page.addView(status)
+        page.addView(action("Detener partida") { transport?.stop(); transport = null; showHome() })
+        setContentView(page)
+
+        transport = BluetoothControllerTransport(
+            adapter = bt,
+            onInput = { device, key, pressed ->
+                runOnUiThread { status?.text = "$device · $key ${if (pressed) "pulsado" else "soltado"}" }
+            },
+            onConnection = { device, connected ->
+                runOnUiThread { status?.text = if (connected) "$device conectado" else "$device desconectado" }
+            },
+            onError = { message -> runOnUiThread { status?.text = message } }
+        ).also { it.startHost() }
     }
-    override fun onDestroy(){ try{server?.close(); sockets.forEach{it.close()}}catch(_:Exception){}; super.onDestroy() }
+
+    private fun showPairedDevices() {
+        val bt = adapter ?: return showMessage("Bluetooth no disponible.")
+        if (!bt.isEnabled) return showMessage("Activa Bluetooth en los ajustes de Android.")
+        val devices: Set<BluetoothDevice> = try {
+            bt.bondedDevices ?: emptySet()
+        } catch (_: SecurityException) {
+            return showMessage("Android no ha concedido acceso a los dispositivos emparejados.")
+        }
+        val page = root()
+        page.addView(text("ELIGE EL HOST", 23f))
+        page.addView(text("Empareja ambos móviles en los ajustes Bluetooth de Android."))
+        if (devices.isEmpty()) page.addView(text("No hay dispositivos emparejados."))
+        devices.forEach { device ->
+            val name = try { device.name ?: "Dispositivo Bluetooth" } catch (_: SecurityException) { "Dispositivo Bluetooth" }
+            page.addView(action(name) { connectController(device) })
+        }
+        page.addView(action("Volver") { showHome() })
+        setContentView(page)
+    }
+
+    private fun connectController(device: BluetoothDevice) {
+        val bt = adapter ?: return
+        val page = root()
+        page.addView(text("MANDO BLUETOOTH", 23f))
+        status = text("Conectando…")
+        page.addView(status)
+        listOf("UP", "LEFT", "DOWN", "RIGHT", "A", "B", "X", "Y", "L", "R", "START", "SELECT").forEach { key ->
+            val control = Button(this).apply { text = key }
+            control.setOnTouchListener { _, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> transport?.sendButton(key, true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> transport?.sendButton(key, false)
+                }
+                true
+            }
+            page.addView(control)
+        }
+        page.addView(action("Desconectar") { transport?.stop(); transport = null; showHome() })
+        setContentView(page)
+
+        transport = BluetoothControllerTransport(
+            adapter = bt,
+            onInput = { _, _, _ -> },
+            onConnection = { name, connected ->
+                runOnUiThread { status?.text = if (connected) "Conectado a $name" else "Desconectado" }
+            },
+            onError = { message -> runOnUiThread { status?.text = message } }
+        ).also { it.connect(device.address) }
+    }
+
+    private fun showMessage(message: String) {
+        val page = root()
+        page.addView(text(message))
+        page.addView(action("Volver") { showHome() })
+        setContentView(page)
+    }
+
+    override fun onDestroy() {
+        transport?.stop()
+        transport = null
+        super.onDestroy()
+    }
 }
