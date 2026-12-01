@@ -77,6 +77,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 -m py_compile ../scripts/prepare_dolphin_frontend.py
           python3 ../scripts/prepare_dolphin_frontend.py --dolphin ../third_party/dolphin
           test -f dolphin-frontend/build.gradle.kts
           grep -q 'include(":dolphin-frontend")' settings.gradle.kts
