@@ -161,23 +161,21 @@ def adapt_application() -> None:
         used_appcompat = False
         used_material = False
         for attr in appcompat_attrs:
-            if re.search(rf"(?<![A-Za-z0-9_])R\\.attr\\.{attr}\\b", content):
-                content = re.sub(
-                    rf"(?<![A-Za-z0-9_])R\\.attr\\.{attr}\\b",
-                    f"AppCompatR.attr.{attr}", content
-                )
+            pattern = rf"(?<![A-Za-z0-9_])R\.attr\.{attr}\b"
+            if re.search(pattern, content):
+                content = re.sub(pattern, f"AppCompatR.attr.{attr}", content)
                 used_appcompat = True
         for attr in material_attrs:
-            if re.search(rf"(?<![A-Za-z0-9_])R\\.attr\\.{attr}\\b", content):
-                content = re.sub(
-                    rf"(?<![A-Za-z0-9_])R\\.attr\\.{attr}\\b",
-                    f"MaterialR.attr.{attr}", content
-                )
+            pattern = rf"(?<![A-Za-z0-9_])R\.attr\.{attr}\b"
+            if re.search(pattern, content):
+                content = re.sub(pattern, f"MaterialR.attr.{attr}", content)
                 used_material = True
-        if re.search(r"(?<![A-Za-z0-9_])R\\.style\\.TextAppearance_AppCompat_Medium\\b", content):
+        style_pattern = r"(?<![A-Za-z0-9_])R\.style\.TextAppearance_AppCompat_Medium\b"
+        if re.search(style_pattern, content):
             content = re.sub(
-                r"(?<![A-Za-z0-9_])R\\.style\\.TextAppearance_AppCompat_Medium\\b",
-                "AppCompatR.style.TextAppearance_AppCompat_Medium", content
+                style_pattern,
+                "AppCompatR.style.TextAppearance_AppCompat_Medium",
+                content,
             )
             used_appcompat = True
         imports = []
@@ -186,8 +184,8 @@ def adapt_application() -> None:
         if used_material and "import com.google.android.material.R as MaterialR" not in content:
             imports.append("import com.google.android.material.R as MaterialR")
         if imports:
-            package_end = content.find("\\n", content.find("package "))
-            content = content[:package_end + 1] + "\\n" + "\\n".join(imports) + content[package_end + 1:]
+            package_end = content.find("\n", content.find("package "))
+            content = content[:package_end + 1] + "\n" + "\n".join(imports) + content[package_end + 1:]
         # Android 16/API 37 constants are unavailable when compiling against API 36.
         content = content.replace("Build.VERSION_CODES.CINNAMON_BUN", "37")
         content = content.replace(
