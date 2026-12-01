@@ -100,7 +100,12 @@ if "import kotlinx.coroutines.flow.collect" not in source:
 hook = indent(dedent("""
     owner.launchOnState(Lifecycle.State.CREATED) {
         com.swordfish.lemuroid.app.mobile.feature.multiplayer.BluetoothInputBridge.events.collect { event ->
-            retroGameView.retroGameView?.sendKeyEvent(event.action, event.keyCode, event.port)
+            when (event) {
+            is com.swordfish.lemuroid.app.mobile.feature.multiplayer.BluetoothInputBridge.Input.Button ->
+                retroGameView.retroGameView?.sendKeyEvent(event.action, event.keyCode, event.port)
+            is com.swordfish.lemuroid.app.mobile.feature.multiplayer.BluetoothInputBridge.Input.Analog ->
+                retroGameView.retroGameView?.sendMotionEvent(event.source, event.x, event.y, event.port)
+        }
         }
     }
 """), "        ").rstrip()
