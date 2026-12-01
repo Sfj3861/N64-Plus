@@ -53,10 +53,10 @@ kotlin_build_files = [
 ]
 
 options_pattern = re.compile(
-    r"(?ms)^(?P<indent>[ \\t]*)kotlinOptions\\s*\\{\\s*\\n.*?^(?P=indent)\\}\\s*\\n?"
+    r"(?ms)^(?P<indent>[ \t]*)kotlinOptions\s*\{\s*\n.*?^(?P=indent)\}\s*\n?"
 )
 compose_pattern = re.compile(
-    r"(?ms)^(?P<indent>[ \\t]*)composeOptions\\s*\\{\\s*\\n.*?^(?P=indent)\\}\\s*\\n?"
+    r"(?ms)^(?P<indent>[ \t]*)composeOptions\s*\{\s*\n.*?^(?P=indent)\}\s*\n?"
 )
 
 for gradle_file in kotlin_build_files:
@@ -65,16 +65,14 @@ for gradle_file in kotlin_build_files:
         continue
 
     compiler_args = []
-    matched_target = False
+    matched_target = [False]
 
     def migrate_options(match):
-        nonlocal_dummy = None
-        nonlocal matched_target
         body = match.group(0)
-        if re.search(r'jvmTarget\\s*=\\s*"17"', body):
-            matched_target = True
+        if re.search(r'jvmTarget\s*=\s*"17"', body):
+            matched_target[0] = True
         args_match = re.search(
-            r"freeCompilerArgs\\s*\\+=\\s*listOf\\s*\\((.*?)\\)",
+            r"freeCompilerArgs\s*\+=\s*listOf\s*\((.*?)\)",
             body,
             flags=re.DOTALL,
         )
@@ -83,11 +81,11 @@ for gradle_file in kotlin_build_files:
         return ""
 
     migrated = options_pattern.sub(migrate_options, source)
-    if not matched_target:
+    if not matched_target[0]:
         raise SystemExit(f"{gradle_file}: Kotlin options found but JVM 17 target was not detected")
 
     migrated = compose_pattern.sub("", migrated)
-    migrated = migrated.replace("import org.jetbrains.kotlin.gradle.dsl.KotlinJvmOptions\\n", "")
+    migrated = migrated.replace("import org.jetbrains.kotlin.gradle.dsl.KotlinJvmOptions\n", "")
     compiler_block = [
         "",
         "kotlin {",
@@ -101,7 +99,7 @@ for gradle_file in kotlin_build_files:
             + "))"
         )
     compiler_block.extend(["    }", "}", ""])
-    migrated = migrated.rstrip() + "\\n" + "\\n".join(compiler_block)
+    migrated = migrated.rstrip() + "\n" + "\n".join(compiler_block)
     gradle_file.write_text(migrated, encoding="utf-8")
 
 print("Lemuroid toolchain aligned: AGP 8.9.1, Gradle 8.11.1, compileSdk/build-tools 37.")
