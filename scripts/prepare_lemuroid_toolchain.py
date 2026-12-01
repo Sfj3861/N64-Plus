@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Align the upstream Lemuroid build with Android API 37 and AGP 8.9.1."""
+"""Align the upstream Lemuroid build with Android API 37 and AGP 9.2.1."""
 from pathlib import Path
 import re
 
@@ -17,11 +17,11 @@ replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdk
 replace_required(deps, "const val minSdkVersion     = 23", "const val minSdkVersion     = 24")
 replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "37.0.0"')
 replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.4.0"')
-replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:8.9.1"')
+replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:9.2.1"')
 
-replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "8.9.1" apply false')
-replace_required(root, 'id("com.android.application") version "8.4.0" apply false', 'id("com.android.application") version "8.9.1" apply false')
-replace_required(root, 'id("com.android.application") version "8.9.1" apply false', 'id("com.android.application") version "8.9.1" apply false\n    id("com.android.library") version "8.9.1" apply false')
+replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "9.2.1" apply false')
+replace_required(root, 'id("com.android.application") version "8.4.0" apply false', 'id("com.android.application") version "9.2.1" apply false')
+replace_required(root, 'id("com.android.application") version "8.9.1" apply false', 'id("com.android.application") version "8.9.1" apply false\n    id("com.android.library") version "9.2.1" apply false')
 replace_required(root, 'id("org.jetbrains.kotlin.plugin.serialization") version "1.4.0"', 'id("org.jetbrains.kotlin.plugin.serialization") version "2.4.0" apply false')
 
 app = Path("lemuroid-app/build.gradle.kts")
@@ -103,4 +103,4 @@ for gradle_file in kotlin_build_files:
     migrated = migrated.rstrip() + "\n" + "\n".join(compiler_block)
     gradle_file.write_text(migrated, encoding="utf-8")
 
-print("Lemuroid toolchain aligned: AGP 8.9.1, Gradle 8.11.1, compileSdk/build-tools 37.")
+print("Lemuroid toolchain aligned: AGP 8.9.1, Gradle 9.6.1, compileSdk/build-tools 37.")
