@@ -22,7 +22,7 @@ The repository now contains the first source-level adapter for this boundary:
 - The runtime preserves Dolphin's initialization order: activity lifecycle tracking, JNI library load, USB manager setup for GameCube/Wii adapters, and asynchronous Dolphin directory initialization.
 - The Lemuroid `:game` process is intentionally excluded from this first initialization path; Dolphin's activities are to run in the main process unless the final manifest architecture explicitly changes.
 
-This is a **preparation patch**, not yet wired into the APK workflow or compiled. It must be applied only after the Dolphin Android sources are checked out and before the frontend is added as a Gradle library module. The adapter does not by itself package Dolphin's JNI library.
+The adapter is now part of the CI preparation path. The workflow initializes Dolphin's recursive submodules and the preparation script materializes the Android frontend as an Android library module with an ARM64-only native build configuration. This change is source integration; successful compilation and packaging still require the Actions result.
 
 ## Integration architecture
 
@@ -43,6 +43,6 @@ This is a **preparation patch**, not yet wired into the APK workflow or compiled
 
 ## Current status
 
-The existing Dolphin submodule is confirmed to be the official repository at pinned commit `44a1e006d172b426c489581ee1c362b82438438d`. The frontend has **not yet been converted** into a library module. The host-Application adapter source and transformation script have been committed, but have not yet been applied to the CI checkout or compiled. The next implementation step is to create a compatibility branch of Dolphin's Android frontend: remove app-only Gradle configuration and launcher ownership, retain its internal Activities/resources/providers, extract `DolphinApplication` initialization into a host-callable runtime initializer, and reconcile plugin/SDK/NDK versions with Lemuroid. Only after that module builds independently should it be included in the N64 Plus application and connected to its library UI.
+The existing Dolphin submodule is confirmed to be the official repository at pinned commit `44a1e006d172b426c489581ee1c362b82438438d`. The frontend conversion is now automated by `scripts/prepare_dolphin_frontend.py`: CI checks out the pinned Dolphin submodule, copies its Android frontend into Lemuroid as `:dolphin-frontend`, converts the frontend manifest away from Application/launcher ownership, and wires the module into `lemuroid-app`. The host-Application adapter source and transformation script have been committed, but have not yet been applied to the CI checkout or compiled. The next implementation step is to create a compatibility branch of Dolphin's Android frontend: remove app-only Gradle configuration and launcher ownership, retain its internal Activities/resources/providers, extract `DolphinApplication` initialization into a host-callable runtime initializer, and reconcile plugin/SDK/NDK versions with Lemuroid. Only after that module builds independently should it be included in the N64 Plus application and connected to its library UI.
 
 No GameCube/Wii support is integrated in the APK yet.
