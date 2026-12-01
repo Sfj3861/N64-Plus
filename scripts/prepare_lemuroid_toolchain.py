@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Align the upstream Lemuroid build with Android API 37 and AGP 8.9.1."""
 from pathlib import Path
+import re
 
 deps = Path("buildSrc/src/main/java/deps.kt")
 root = Path("build.gradle.kts")
@@ -37,5 +38,70 @@ old_compose_options = '''    composeOptions {
 if app_source.count(old_compose_options) != 1:
     raise SystemExit(f"{app}: expected one legacy composeOptions block")
 app.write_text(app_source.replace(old_compose_options, "", 1), encoding="utf-8")
+
+# Kotlin 2.4 makes the old android.kotlinOptions.jvmTarget setter an error.
+# Migrate every Kotlin-enabled Lemuroid module to the typed compilerOptions DSL.
+kotlin_build_files = [
+    Path("baselineprofile/build.gradle.kts"),
+    Path("retrograde-util/build.gradle.kts"),
+    Path("lemuroid-touchinput/build.gradle.kts"),
+    Path("lemuroid-app-ext-play/build.gradle.kts"),
+    Path("lemuroid-app-ext-free/build.gradle.kts"),
+    Path("retrograde-app-shared/build.gradle.kts"),
+    Path("lemuroid-metadata-libretro-db/build.gradle.kts"),
+    Path("lemuroid-app/build.gradle.kts"),
+]
+
+options_pattern = re.compile(
+    r"(?ms)^(?P<indent>[ \\t]*)kotlinOptions\\s*\\{\\s*\\n.*?^(?P=indent)\\}\\s*\\n?"
+)
+compose_pattern = re.compile(
+    r"(?ms)^(?P<indent>[ \\t]*)composeOptions\\s*\\{\\s*\\n.*?^(?P=indent)\\}\\s*\\n?"
+)
+
+for gradle_file in kotlin_build_files:
+    source = gradle_file.read_text(encoding="utf-8")
+    if "kotlinOptions" not in source:
+        continue
+
+    compiler_args = []
+    matched_target = False
+
+    def migrate_options(match):
+        nonlocal_dummy = None
+        nonlocal matched_target
+        body = match.group(0)
+        if re.search(r'jvmTarget\\s*=\\s*"17"', body):
+            matched_target = True
+        args_match = re.search(
+            r"freeCompilerArgs\\s*\\+=\\s*listOf\\s*\\((.*?)\\)",
+            body,
+            flags=re.DOTALL,
+        )
+        if args_match:
+            compiler_args.extend(re.findall(r'"([^"]+)"', args_match.group(1)))
+        return ""
+
+    migrated = options_pattern.sub(migrate_options, source)
+    if not matched_target:
+        raise SystemExit(f"{gradle_file}: Kotlin options found but JVM 17 target was not detected")
+
+    migrated = compose_pattern.sub("", migrated)
+    migrated = migrated.replace("import org.jetbrains.kotlin.gradle.dsl.KotlinJvmOptions\\n", "")
+    compiler_block = [
+        "",
+        "kotlin {",
+        "    compilerOptions {",
+        "        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)",
+    ]
+    if compiler_args:
+        compiler_block.append(
+            "        freeCompilerArgs.addAll(listOf("
+            + ", ".join('"' + arg + '"' for arg in compiler_args)
+            + "))"
+        )
+    compiler_block.extend(["    }", "}", ""])
+    migrated = migrated.rstrip() + "\\n" + "\\n".join(compiler_block)
+    gradle_file.write_text(migrated, encoding="utf-8")
 
 print("Lemuroid toolchain aligned: AGP 8.9.1, Gradle 8.11.1, compileSdk/build-tools 37.")
