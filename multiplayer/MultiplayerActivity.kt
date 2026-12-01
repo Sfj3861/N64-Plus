@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.MotionEvent
 import android.widget.Button
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 
@@ -136,6 +137,7 @@ class MultiplayerActivity : Activity() {
         page.addView(text("MANDO BLUETOOTH", 23f))
         status = text("Conectando…")
         page.addView(status)
+        val controlsGrid = GridLayout(this).apply { columnCount = 3 }
         listOf("UP", "LEFT", "DOWN", "RIGHT", "A", "B", "Z", "C_UP", "C_DOWN", "C_LEFT", "C_RIGHT", "L", "R", "START").forEach { key ->
             val control = Button(this).apply { text = key }
             control.setOnTouchListener { _, event ->
@@ -145,8 +147,9 @@ class MultiplayerActivity : Activity() {
                 }
                 true
             }
-            page.addView(control)
+            controlsGrid.addView(control, GridLayout.LayoutParams().apply { width = dp(88); height = dp(52); setMargins(dp(2), dp(2), dp(2), dp(2)) })
         }
+        page.addView(controlsGrid)
         page.addView(N64AnalogStickView(this) { x, y -> transport?.sendAnalog(x, y) },
             LinearLayout.LayoutParams(dp(176), dp(176)))
         page.addView(action("Desconectar") { transport?.stop(); transport = null; showHome() })
