@@ -54,7 +54,7 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;30.0.15729638" "cmake;3.31.6"
           # Android 17 / API 37 is currently distributed through the Canary channel.
-          "$SDKMANAGER" --channel=3 "platforms;android-37.0" "build-tools;37.0.0"
+          "$SDKMANAGER" --channel=3 "platforms;android-37" "build-tools;37.0.0"
 
       - name: Exclude unused SDL sample Gradle wrapper
         run: |
@@ -64,7 +64,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.11.1'
+          gradle-version: '9.6.1'
 
       - name: Prepare Lemuroid Android toolchain
         working-directory: Lemuroid
