@@ -11,7 +11,7 @@ All additions must follow the upstream Lemuroid UI/UX and reuse its components w
 - [ ] Validate the injected multiplayer UI in an APK.
 - [ ] WebRTC P2P transport, signaling client, ICE exchange, RTCDataChannel controller events and input integration.
 - [ ] Authorized homebrew ROM catalog, download manager, integrity checks, and import into the library's ROM directory.
-- [ ] Emulator/core-derived game FPS overlay (not device display refresh rate).
+- [ ] Emulator/core-derived game FPS overlay (not device display refresh rate).\n- [ ] Bluetooth-connected phone/tablet controllers, input mapping and multi-device pairing.\n- [ ] Integer render scale 1x–10x (actual render resolution/pixel grid, not a filter); investigate core/GPU limits.
 - [ ] Dedicated settings and polish for N64 Plus features.
 - [ ] Full regression tests and release build.
 
