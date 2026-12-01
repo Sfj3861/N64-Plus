@@ -91,7 +91,52 @@ fps_overlay = indent(dedent("""
 """), "        ")
 if "val fpsLabel = if (showFps.value)" not in source:
     source = source.replace("        val isLoading =", fps_overlay + "        val isLoading =", 1)
+resolution_effect = indent(dedent("""
+    LaunchedEffect(viewModel, viewPos) {
+        if (viewModel.isN64System() && viewPos != null) {
+            val widthPx = viewPos.width.toInt().coerceAtLeast(1)
+            val heightPx = viewPos.height.toInt().coerceAtLeast(1)
+            val factor = minOf(widthPx / 320, heightPx / 240, 8).coerceIn(1, 8)
+            viewModel.updateCoreVariable("mupen64plus-EnableNativeResFactor", factor.toString())
+            viewModel.updateCoreVariable("mupen64plus-EnableNativeResTexrects", "True")
+        }
+    }
+
+"""), "            ")
+viewport_anchor = "            val viewPos = viewportPosition.value\n\n            LaunchedEffect(fullPos, viewPos) {"
+if "mupen64plus-EnableNativeResFactor" not in source:
+    source = source.replace(viewport_anchor, "            val viewPos = viewportPosition.value\n\n" + resolution_effect + "            LaunchedEffect(fullPos, viewPos) {", 1)
 game_screen.write_text(source)
+
+# Add a narrow public API to identify N64 and update supported core variables.
+base_vm = root / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/shared/game/BaseGameScreenViewModel.kt"
+vm_source = base_vm.read_text()
+if "import com.swordfish.lemuroid.lib.library.SystemID" not in vm_source:
+    vm_source = vm_source.replace(
+        "import com.swordfish.lemuroid.lib.library.GameSystem",
+        "import com.swordfish.lemuroid.lib.library.GameSystem\nimport com.swordfish.lemuroid.lib.library.SystemID",
+        1,
+    )
+if "import com.swordfish.libretrodroid.Variable" not in vm_source:
+    vm_source = vm_source.replace(
+        "import com.swordfish.libretrodroid.GLRetroView",
+        "import com.swordfish.libretrodroid.GLRetroView\nimport com.swordfish.libretrodroid.Variable",
+        1,
+    )
+vm_source = vm_source.replace("    system: GameSystem,", "    private val system: GameSystem,", 1)
+if "fun isN64System()" not in vm_source:
+    vm_source = vm_source.replace(
+        "    fun getGameState(): Flow<GameViewModelRetroGameView.GameState> {",
+        """    fun isN64System(): Boolean = system.id == SystemID.N64
+
+    fun updateCoreVariable(key: String, value: String) {
+        retroGameView.retroGameView?.updateVariables(Variable(key, value))
+    }
+
+    fun getGameState(): Flow<GameViewModelRetroGameView.GameState> {""",
+        1,
+    )
+base_vm.write_text(vm_source)
 
 input_file = root / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/shared/game/viewmodel/GameViewModelInput.kt"
 source = input_file.read_text()
