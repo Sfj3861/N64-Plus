@@ -17,7 +17,7 @@ replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdk
 replace_required(deps, "const val minSdkVersion     = 23", "const val minSdkVersion     = 24")
 replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "36.0.0"')
 replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.2.21"')
-replace_required(deps, 'const val room            = "2.6.1"', 'const val room            = "2.7.2"')
+replace_required(deps, 'const val room            = "2.6.1"', 'const val room            = "2.8.5"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:8.13.2"')
 
 replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "8.13.2" apply false')
