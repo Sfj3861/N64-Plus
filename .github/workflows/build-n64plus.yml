@@ -56,10 +56,15 @@ jobs:
           set -euo pipefail
           mkdir -p lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer
           cp ../multiplayer/MultiplayerActivity.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/MultiplayerActivity.kt
+          cp ../multiplayer/BluetoothControllerTransport.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/BluetoothControllerTransport.kt
           python3 - <<'PY'
           from pathlib import Path
           manifest=Path('lemuroid-app/src/main/AndroidManifest.xml')
           s=manifest.read_text()
+          permissions='''    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n'''
+          if 'android.permission.BLUETOOTH_CONNECT' not in s:
+              first_end=s.find('>')
+              s=s[:first_end+1]+'\n'+permissions+s[first_end+1:]
           marker='        <activity\n            android:name="com.swordfish.lemuroid.app.mobile.feature.main.MainActivity"'
           activity='''        <activity android:name="com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity" android:exported="false" />\n\n'''
           if 'feature.multiplayer.MultiplayerActivity' not in s:
