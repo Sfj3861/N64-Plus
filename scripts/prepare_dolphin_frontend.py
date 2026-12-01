@@ -176,7 +176,7 @@ def adapt_application() -> None:
 
 def wire_into_lemuroid() -> None:
     settings = SETTINGS.read_text(encoding="utf-8")
-    if '" :dolphin-frontend"' not in settings and '":dolphin-frontend"' not in settings:
+    if 'include(":dolphin-frontend")' not in settings:
         settings += '\ninclude(":dolphin-frontend")\n'
         SETTINGS.write_text(settings, encoding="utf-8")
 
