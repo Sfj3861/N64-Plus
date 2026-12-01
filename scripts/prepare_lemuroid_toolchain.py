@@ -234,4 +234,13 @@ for gradle_file in Path(".").rglob("*.gradle"):
     )
     gradle_file.write_text(source, encoding="utf-8")
 
+# Kotlin 2.2 treats these deprecated String APIs as compilation errors in
+# GameSystem.kt. Keep the locale-aware behavior while using the supported API.
+game_system = Path("retrograde-app-shared/src/main/java/com/swordfish/lemuroid/lib/library/GameSystem.kt")
+game_source = game_system.read_text(encoding="utf-8")
+deprecated_calls = game_source.count("toLowerCase(")
+if deprecated_calls != 2:
+    raise SystemExit(f"{game_system}: expected exactly two deprecated toLowerCase() calls, found {deprecated_calls}")
+game_system.write_text(game_source.replace("toLowerCase(", "lowercase("), encoding="utf-8")
+
 print("Lemuroid toolchain aligned: AGP 8.13.2, Gradle 8.13, compileSdk/build-tools 36; Maven Central mirror enabled.")
