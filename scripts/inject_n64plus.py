@@ -53,6 +53,7 @@ if "floatingActionButton = { Column" not in source:
                     Column {
                         FloatingActionButton(onClick = { startActivity(Intent(this@MainActivity, com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity::class.java)) }) { Text("Multiplayer") }
                         FloatingActionButton(onClick = { startActivity(Intent(this@MainActivity, com.swordfish.lemuroid.app.mobile.feature.multiplayer.RomCatalogActivity::class.java)) }) { Text("ROMs") }
+                        FloatingActionButton(onClick = { startActivity(Intent(this@MainActivity, org.dolphinemu.dolphinemu.ui.main.MainActivity::class.java)) }) { Text("Dolphin") }
                     }
                 },"""
     source = source.replace(needle, needle + "\n" + fab_block, 1)
