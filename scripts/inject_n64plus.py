@@ -95,6 +95,8 @@ game_screen.write_text(source)
 
 input_file = root / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/shared/game/viewmodel/GameViewModelInput.kt"
 source = input_file.read_text()
+if "import kotlinx.coroutines.flow.collect" not in source:
+    source = source.replace("import kotlinx.coroutines.flow.combine", "import kotlinx.coroutines.flow.combine\\nimport kotlinx.coroutines.flow.collect", 1)
 hook = indent(dedent("""
     owner.launchOnState(Lifecycle.State.CREATED) {
         com.swordfish.lemuroid.app.mobile.feature.multiplayer.BluetoothInputBridge.events.collect { event ->
