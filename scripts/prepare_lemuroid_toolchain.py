@@ -14,9 +14,26 @@ def replace_required(path: Path, old: str, new: str) -> None:
 
 replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdkVersion = 37")
 replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "37.0.0"')
+replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.4.0')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:8.9.1"')
 
 replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "8.9.1" apply false')
 replace_required(root, 'id("com.android.application") version "8.4.0" apply false', 'id("com.android.application") version "8.9.1" apply false')
+replace_required(root, 'id("org.jetbrains.kotlin.plugin.serialization") version "1.4.0"', 'id("org.jetbrains.kotlin.plugin.serialization") version "2.4.0" apply false')
+
+app = Path("lemuroid-app/build.gradle.kts")
+app_source = app.read_text(encoding="utf-8")
+old_plugin = 'id("kotlinx-serialization")'
+if app_source.count(old_plugin) != 1:
+    raise SystemExit(f"{app}: expected one legacy serialization plugin declaration")
+app_source = app_source.replace(old_plugin, 'id("org.jetbrains.kotlin.plugin.serialization")', 1)
+old_compose_options = '''    composeOptions {
+        kotlinCompilerExtensionVersion = deps.versions.kotlinExtension
+    }
+
+'''
+if app_source.count(old_compose_options) != 1:
+    raise SystemExit(f"{app}: expected one legacy composeOptions block")
+app.write_text(app_source.replace(old_compose_options, "", 1), encoding="utf-8")
 
 print("Lemuroid toolchain aligned: AGP 8.9.1, Gradle 8.11.1, compileSdk/build-tools 37.")
