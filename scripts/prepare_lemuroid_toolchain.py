@@ -16,7 +16,7 @@ def replace_required(path: Path, old: str, new: str) -> None:
 replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdkVersion = 36")
 replace_required(deps, "const val minSdkVersion     = 23", "const val minSdkVersion     = 24")
 replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "36.0.0"')
-replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.4.0"')
+replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.2.21"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:9.2.1"')
 
 replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "9.2.1" apply false')
@@ -90,7 +90,7 @@ if not re.search(r"(?m)^\s*resValues\s*=", build_features_matches[0].group("body
     app_source = app_source[:match.start()] + replacement + app_source[match.end():]
 app.write_text(app_source, encoding="utf-8")
 
-# Kotlin 2.4 makes the old android.kotlinOptions.jvmTarget setter an error.
+# Kotlin 2.2 makes the old android.kotlinOptions.jvmTarget setter an error.
 # Migrate every Kotlin-enabled Lemuroid module to the typed compilerOptions DSL.
 kotlin_build_files = [
     Path("baselineprofile/build.gradle.kts"),
