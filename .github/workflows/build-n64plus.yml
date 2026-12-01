@@ -16,10 +16,17 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - name: Checkout N64 Plus
         uses: actions/checkout@v4
+
+      - name: Checkout pinned Dolphin source
+        run: |
+          set -euo pipefail
+          git submodule update --init --recursive third_party/dolphin
+          test -f third_party/dolphin/Source/Android/app/build.gradle.kts
+          git -C third_party/dolphin rev-parse HEAD
 
       - name: Checkout Lemuroid with its cores submodule
         uses: actions/checkout@v4
@@ -43,12 +50,22 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "platforms;android-37" "build-tools;35.0.0" "ndk;30.0.15729638" "cmake;3.25.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+
+      - name: Prepare Dolphin Android frontend library
+        working-directory: Lemuroid
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ../scripts/prepare_dolphin_frontend.py --dolphin ../third_party/dolphin
+          test -f dolphin-frontend/build.gradle.kts
+          grep -q 'include(":dolphin-frontend")' settings.gradle.kts
+          grep -q 'implementation(project(":dolphin-frontend"))' lemuroid-app/build.gradle.kts
 
       - name: Inject N64 Plus multiplayer UI
         working-directory: Lemuroid
