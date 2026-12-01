@@ -21,7 +21,7 @@ replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.
 
 replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "9.2.1" apply false')
 replace_required(root, 'id("com.android.application") version "8.4.0" apply false', 'id("com.android.application") version "9.2.1" apply false')
-replace_required(root, 'id("com.android.application") version "8.9.1" apply false', 'id("com.android.application") version "8.9.1" apply false\n    id("com.android.library") version "9.2.1" apply false')
+replace_required(root, 'id("com.android.application") version "9.2.1" apply false', 'id("com.android.application") version "9.2.1" apply false\n    id("com.android.library") version "9.2.1" apply false')
 replace_required(root, 'id("org.jetbrains.kotlin.plugin.serialization") version "1.4.0"', 'id("org.jetbrains.kotlin.plugin.serialization") version "2.4.0" apply false')
 
 app = Path("lemuroid-app/build.gradle.kts")
@@ -112,6 +112,6 @@ for setting in ("android.builtInKotlin=false", "android.newDsl=false"):
     key = setting.split("=", 1)[0]
     property_lines = [line for line in property_lines if not line.startswith(key + "=")]
     property_lines.append(setting)
-properties.write_text("\\n".join(property_lines) + "\\n", encoding="utf-8")
+properties.write_text("\n".join(property_lines) + "\n", encoding="utf-8")
 
 print("Lemuroid toolchain aligned: AGP 9.2.1, Gradle 9.6.1, compileSdk/build-tools 36.")
