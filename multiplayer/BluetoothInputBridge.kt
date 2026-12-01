@@ -36,9 +36,10 @@ object BluetoothInputBridge {
 
     fun post(deviceName: String, button: String, down: Boolean) {
         val keyCode = buttonMap[button] ?: return
-        val port = ports.getOrPut(deviceName) {
-            (1..4).firstOrNull { candidate -> ports.values.none { it == candidate } } ?: 1
-        }
+        val port = ports[deviceName] ?: synchronized(ports) {
+            ports[deviceName] ?: (1..3).firstOrNull { candidate -> ports.values.none { it == candidate } }
+                ?.also { ports[deviceName] = it }
+        } ?: return
         val set = pressed.getOrPut(deviceName) { ConcurrentHashMap.newKeySet() }
         if (down) set.add(keyCode) else set.remove(keyCode)
         _events.tryEmit(Input(port, keyCode, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP))
