@@ -20,6 +20,7 @@ if "android.permission.BLUETOOTH_CONNECT" not in source:
 
 activity_marker = "        <activity" + chr(10) + '            android:name="com.swordfish.lemuroid.app.mobile.feature.main.MainActivity"'
 activity_entry = """        <activity android:name="com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity" android:exported="false" />
+        <activity android:name="com.swordfish.lemuroid.app.mobile.feature.multiplayer.RomCatalogActivity" android:exported="false" />
 
 """
 if "feature.multiplayer.MultiplayerActivity" not in source:
@@ -28,6 +29,12 @@ manifest.write_text(source)
 
 main_activity = root / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/main/MainActivity.kt"
 source = main_activity.read_text()
+if "import androidx.compose.foundation.layout.Column" not in source:
+    source = source.replace(
+        "import androidx.compose.foundation.layout.fillMaxSize",
+        "import androidx.compose.foundation.layout.Column\nimport androidx.compose.foundation.layout.fillMaxSize",
+        1,
+    )
 if "import androidx.compose.material3.FloatingActionButton" not in source:
     source = source.replace(
         "import androidx.compose.material3.ExperimentalMaterial3Api",
@@ -40,13 +47,15 @@ if "import androidx.compose.material3.Text" not in source:
         "import androidx.compose.material3.FloatingActionButton\nimport androidx.compose.material3.Text",
         1,
     )
-if "floatingActionButton = { FloatingActionButton" not in source:
+if "floatingActionButton = { Column" not in source:
     needle = "                bottomBar = { MainNavigationBar(currentRoute, navController) },"
-    source = source.replace(
-        needle,
-        needle + '\n                floatingActionButton = { FloatingActionButton(onClick = { startActivity(Intent(this@MainActivity, com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity::class.java)) }) { Text("Multiplayer") } },',
-        1,
-    )
+    fab_block = """                floatingActionButton = {
+                    Column {
+                        FloatingActionButton(onClick = { startActivity(Intent(this@MainActivity, com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity::class.java)) }) { Text("Multiplayer") }
+                        FloatingActionButton(onClick = { startActivity(Intent(this@MainActivity, com.swordfish.lemuroid.app.mobile.feature.multiplayer.RomCatalogActivity::class.java)) }) { Text("ROMs") }
+                    }
+                },"""
+    source = source.replace(needle, needle + "\n" + fab_block, 1)
 main_activity.write_text(source)
 
 game_screen = root / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/game/MobileGameScreen.kt"
