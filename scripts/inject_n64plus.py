@@ -97,8 +97,12 @@ resolution_effect = indent(dedent("""
             val widthPx = viewPos.width.toInt().coerceAtLeast(1)
             val heightPx = viewPos.height.toInt().coerceAtLeast(1)
             val factor = minOf(widthPx / 320, heightPx / 240, 8).coerceIn(1, 8)
-            viewModel.updateCoreVariable("mupen64plus-EnableNativeResFactor", factor.toString())
-            viewModel.updateCoreVariable("mupen64plus-EnableNativeResTexrects", "True")
+            viewModel.updateCoreVariables(
+                mapOf(
+                    "mupen64plus-EnableNativeResFactor" to factor.toString(),
+                    "mupen64plus-EnableNativeResTexrects" to "True",
+                ),
+            )
         }
     }
 
@@ -129,8 +133,11 @@ if "fun isN64System()" not in vm_source:
         "    fun getGameState(): Flow<GameViewModelRetroGameView.GameState> {",
         """    fun isN64System(): Boolean = system.id == SystemID.N64
 
-    fun updateCoreVariable(key: String, value: String) {
-        retroGameView.retroGameView?.updateVariables(Variable(key, value))
+    suspend fun updateCoreVariables(values: Map<String, String>) {
+        retroGameView.waitGLEvent<GLRetroView.GLRetroEvents.FrameRendered>()
+        retroGameView.retroGameView?.updateVariables(
+            *values.map { (key, value) -> Variable(key, value) }.toTypedArray(),
+        )
     }
 
     fun getGameState(): Flow<GameViewModelRetroGameView.GameState> {""",
