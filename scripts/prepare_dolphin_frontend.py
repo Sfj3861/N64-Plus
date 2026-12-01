@@ -161,12 +161,12 @@ def adapt_application() -> None:
         used_appcompat = False
         used_material = False
         for attr in appcompat_attrs:
-            pattern = rf"(?<![A-Za-z0-9_])R\.attr\.{attr}\b"
+            pattern = rf"(?<![A-Za-z0-9_.])R\.attr\.{attr}\b"
             if re.search(pattern, content):
                 content = re.sub(pattern, f"AppCompatR.attr.{attr}", content)
                 used_appcompat = True
         for attr in material_attrs:
-            pattern = rf"(?<![A-Za-z0-9_])R\.attr\.{attr}\b"
+            pattern = rf"(?<![A-Za-z0-9_.])R\.attr\.{attr}\b"
             if re.search(pattern, content):
                 content = re.sub(pattern, f"MaterialR.attr.{attr}", content)
                 used_material = True
