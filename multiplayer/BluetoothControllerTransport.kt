@@ -99,7 +99,7 @@ class BluetoothControllerTransport(
         return try {
             synchronized(socket) {
                 val writer = OutputStreamWriter(socket.outputStream, Charsets.UTF_8)
-                writer.write("AXIS|\${x.coerceIn(-1f, 1f)}|\${y.coerceIn(-1f, 1f)}\n")
+                writer.write("AXIS|${x.coerceIn(-1f, 1f)}|${y.coerceIn(-1f, 1f)}\n")
                 writer.flush()
             }
             true
