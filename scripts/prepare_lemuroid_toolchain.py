@@ -160,7 +160,7 @@ for gradle_file in kotlin_build_files:
 # Keep those opt-outs until the entire upstream build is migrated.
 properties = Path("gradle.properties")
 property_lines = properties.read_text(encoding="utf-8").splitlines()
-for setting in ("android.builtInKotlin=false", "android.newDsl=false"):
+for setting in ("android.builtInKotlin=false", "android.newDsl=false", "kapt.correctErrorTypes=true", "kapt.incremental.apt=false"):
     key = setting.split("=", 1)[0]
     property_lines = [line for line in property_lines if not line.startswith(key + "=")]
     property_lines.append(setting)
