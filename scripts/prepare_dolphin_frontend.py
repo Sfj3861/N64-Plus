@@ -145,6 +145,13 @@ def adapt_application() -> None:
         content = content.replace("DolphinApplication.getAppActivity()", "DolphinRuntime.getAppActivity()")
         source.write_text(content, encoding="utf-8")
 
+    remaining = [
+        str(source.relative_to(java_root)) for source in list(java_root.rglob("*.kt")) + list(java_root.rglob("*.java"))
+        if "DolphinApplication" in source.read_text(encoding="utf-8")
+    ]
+    if remaining:
+        raise SystemExit("Unconverted DolphinApplication references remain: " + ", ".join(remaining))
+
     manifest = MODULE / "src/main/AndroidManifest.xml"
     tree = ET.parse(manifest)
     root = tree.getroot()
