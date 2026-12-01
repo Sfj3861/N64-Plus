@@ -144,10 +144,56 @@ def adapt_application() -> None:
             "import org.dolphinemu.dolphinemu.DolphinApplication",
             "import org.dolphinemu.dolphinemu.DolphinRuntime",
         )
-        # In a library module, dependency resources are not re-exported through
-        # this module's generated R class. Qualify those references explicitly.
-        content = content.replace("Materialcom.google.android.material.R.attr.colorSurface", "MaterialR.attr.colorSurface")
-        content = content.replace("R.attr.colorSurface", "com.google.android.material.R.attr.colorSurface")
+        # Dependency resources are not re-exported through this library's R class.
+        # Use the owning dependency's R class, while avoiding replacements inside
+        # already-qualified aliases such as MaterialR.attr.*.
+        appcompat_attrs = ("colorPrimary", "colorError", "colorAccent")
+        material_attrs = (
+            "colorOnPrimary", "colorPrimaryContainer", "colorOnPrimaryContainer",
+            "colorSecondary", "colorOnSecondary", "colorSecondaryContainer",
+            "colorOnSecondaryContainer", "colorTertiary", "colorOnTertiary",
+            "colorTertiaryContainer", "colorOnTertiaryContainer", "colorOnError",
+            "colorErrorContainer", "colorOnErrorContainer", "colorOnBackground",
+            "colorSurface", "colorOnSurface", "colorSurfaceVariant",
+            "colorOnSurfaceVariant", "colorOutline", "colorSurfaceInverse",
+            "colorOnSurfaceInverse", "colorPrimaryInverse",
+        )
+        used_appcompat = False
+        used_material = False
+        for attr in appcompat_attrs:
+            if re.search(rf"(?<![A-Za-z0-9_])R\\.attr\\.{attr}\\b", content):
+                content = re.sub(
+                    rf"(?<![A-Za-z0-9_])R\\.attr\\.{attr}\\b",
+                    f"AppCompatR.attr.{attr}", content
+                )
+                used_appcompat = True
+        for attr in material_attrs:
+            if re.search(rf"(?<![A-Za-z0-9_])R\\.attr\\.{attr}\\b", content):
+                content = re.sub(
+                    rf"(?<![A-Za-z0-9_])R\\.attr\\.{attr}\\b",
+                    f"MaterialR.attr.{attr}", content
+                )
+                used_material = True
+        if re.search(r"(?<![A-Za-z0-9_])R\\.style\\.TextAppearance_AppCompat_Medium\\b", content):
+            content = re.sub(
+                r"(?<![A-Za-z0-9_])R\\.style\\.TextAppearance_AppCompat_Medium\\b",
+                "AppCompatR.style.TextAppearance_AppCompat_Medium", content
+            )
+            used_appcompat = True
+        imports = []
+        if used_appcompat and "import androidx.appcompat.R as AppCompatR" not in content:
+            imports.append("import androidx.appcompat.R as AppCompatR")
+        if used_material and "import com.google.android.material.R as MaterialR" not in content:
+            imports.append("import com.google.android.material.R as MaterialR")
+        if imports:
+            package_end = content.find("\\n", content.find("package "))
+            content = content[:package_end + 1] + "\\n" + "\\n".join(imports) + content[package_end + 1:]
+        # Android 16/API 37 constants are unavailable when compiling against API 36.
+        content = content.replace("Build.VERSION_CODES.CINNAMON_BUN", "37")
+        content = content.replace(
+            "Manifest.permission.ACCESS_LOCAL_NETWORK",
+            '"android.permission.ACCESS_LOCAL_NETWORK"',
+        )
         content = content.replace("R.id.title_text", "androidx.leanback.R.id.title_text")
         content = content.replace(
             "R.layout.support_simple_spinner_dropdown_item",
