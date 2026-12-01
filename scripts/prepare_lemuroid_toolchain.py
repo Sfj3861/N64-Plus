@@ -50,6 +50,7 @@ kotlin_build_files = [
     Path("retrograde-app-shared/build.gradle.kts"),
     Path("lemuroid-metadata-libretro-db/build.gradle.kts"),
     Path("lemuroid-app/build.gradle.kts"),
+    Path("lemuroid-cores/bundled-cores/build.gradle.kts"),
 ]
 
 options_pattern = re.compile(
