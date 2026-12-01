@@ -1,4 +1,4 @@
-package com.sfj3861.n64plus.multiplayer
+package com.swordfish.lemuroid.app.mobile.feature.multiplayer
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
