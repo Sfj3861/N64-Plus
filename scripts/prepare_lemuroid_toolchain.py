@@ -19,6 +19,7 @@ replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.
 
 replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "8.9.1" apply false')
 replace_required(root, 'id("com.android.application") version "8.4.0" apply false', 'id("com.android.application") version "8.9.1" apply false')
+replace_required(root, 'id("com.android.application") version "8.9.1" apply false', 'id("com.android.application") version "8.9.1" apply false\\n    id("com.android.library") version "8.9.1" apply false')
 replace_required(root, 'id("org.jetbrains.kotlin.plugin.serialization") version "1.4.0"', 'id("org.jetbrains.kotlin.plugin.serialization") version "2.4.0" apply false')
 
 app = Path("lemuroid-app/build.gradle.kts")
