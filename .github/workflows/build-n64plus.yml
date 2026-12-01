@@ -61,6 +61,7 @@ jobs:
           cp ../multiplayer/EmulatorFpsMonitor.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/EmulatorFpsMonitor.kt
           cp ../multiplayer/BluetoothInputBridge.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/BluetoothInputBridge.kt
           cp ../multiplayer/N64AnalogStickView.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/N64AnalogStickView.kt
+          cp ../multiplayer/RomCatalogActivity.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/RomCatalogActivity.kt
           python3 ../scripts/inject_n64plus.py
 
 
