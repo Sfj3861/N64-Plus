@@ -47,7 +47,20 @@ old_compose_options = '''    composeOptions {
 '''
 if app_source.count(old_compose_options) != 1:
     raise SystemExit(f"{app}: expected one legacy composeOptions block")
-app.write_text(app_source.replace(old_compose_options, "", 1), encoding="utf-8")
+app_source = app_source.replace(old_compose_options, "", 1)
+
+# AGP 9 disables generated resource values by default. Lemuroid declares
+# resValue() entries for the debug and release build types, so explicitly
+# enable the feature before Gradle configures :lemuroid-app.
+build_features_pattern = re.compile(r"(?ms)^(?P<indent>[ \\t]*)buildFeatures\\s*\\{(?P<body>.*?)^(?P=indent)\\}")
+build_features_matches = list(build_features_pattern.finditer(app_source))
+if len(build_features_matches) != 1:
+    raise SystemExit(f"{app}: expected exactly one buildFeatures block, found {len(build_features_matches)}")
+if not re.search(r"(?m)^\\s*resValues\\s*=", build_features_matches[0].group("body")):
+    match = build_features_matches[0]
+    replacement = match.group(0)[:-1] + "    resValues = true\\n" + match.group("indent") + "}"
+    app_source = app_source[:match.start()] + replacement + app_source[match.end():]
+app.write_text(app_source, encoding="utf-8")
 
 # Kotlin 2.4 makes the old android.kotlinOptions.jvmTarget setter an error.
 # Migrate every Kotlin-enabled Lemuroid module to the typed compilerOptions DSL.
