@@ -9,6 +9,8 @@ on:
       - ".github/workflows/build-n64plus.yml"
       - "multiplayer/**"
       - "scripts/**"
+      - "dolphin-adapter/**"
+      - "third_party/dolphin"
 
 permissions:
   contents: read
@@ -53,6 +55,11 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;30.0.15729638" "cmake;3.31.6"
           # Android 17 / API 37 is currently distributed through the Canary channel.
           "$SDKMANAGER" --channel=3 "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Exclude unused SDL sample Gradle wrapper
+        run: |
+          set -euo pipefail
+          rm -f third_party/dolphin/Externals/SDL/SDL/android-project/gradle/wrapper/gradle-wrapper.jar
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
