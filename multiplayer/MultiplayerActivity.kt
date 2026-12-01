@@ -98,9 +98,11 @@ class MultiplayerActivity : Activity() {
         transport = BluetoothControllerTransport(
             adapter = bt,
             onInput = { device, key, pressed ->
+                BluetoothInputBridge.post(device, key, pressed)
                 runOnUiThread { status?.text = "$device · $key ${if (pressed) "pulsado" else "soltado"}" }
             },
             onConnection = { device, connected ->
+                if (!connected) BluetoothInputBridge.disconnect(device)
                 runOnUiThread { status?.text = if (connected) "$device conectado" else "$device desconectado" }
             },
             onError = { message -> runOnUiThread { status?.text = message } }
