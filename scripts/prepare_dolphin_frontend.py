@@ -78,7 +78,8 @@ android {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
-    implementation("androidx.core:core-ktx:1.17.0")\n    implementation("androidx.window:window:1.4.0")
+    implementation("androidx.core:core-ktx:1.17.0")
+    implementation("androidx.window:window:1.4.0")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.cardview:cardview:1.0.0")
     implementation("androidx.recyclerview:recyclerview:1.4.0")
@@ -145,7 +146,8 @@ def adapt_application() -> None:
         )
         # In a library module, dependency resources are not re-exported through
         # this module's generated R class. Qualify those references explicitly.
-        content = content.replace("Materialcom.google.android.material.R.attr.colorSurface", "MaterialR.attr.colorSurface")\n        content = content.replace("R.attr.colorSurface", "com.google.android.material.R.attr.colorSurface")
+        content = content.replace("Materialcom.google.android.material.R.attr.colorSurface", "MaterialR.attr.colorSurface")
+        content = content.replace("R.attr.colorSurface", "com.google.android.material.R.attr.colorSurface")
         content = content.replace("R.id.title_text", "androidx.leanback.R.id.title_text")
         content = content.replace(
             "R.layout.support_simple_spinner_dropdown_item",
