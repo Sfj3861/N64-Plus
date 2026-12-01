@@ -67,7 +67,7 @@ android {
     externalNativeBuild {
         cmake {
             path = file("../../third_party/dolphin/CMakeLists.txt")
-            version = "3.25.0"
+            version = "3.31.6"
         }
     }
 
