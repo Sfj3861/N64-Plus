@@ -26,6 +26,16 @@ replace_required(root, 'id("org.jetbrains.kotlin.plugin.serialization") version 
 
 app = Path("lemuroid-app/build.gradle.kts")
 app_source = app.read_text(encoding="utf-8")
+# AGP 9 removed the legacy ProGuard defaults file. Use the optimized
+# default ruleset; retain Dolphin's own explicit -dontobfuscate separately.
+old_proguard = 'getDefaultProguardFile("proguard-android.txt")'
+if app_source.count(old_proguard) != 1:
+    raise SystemExit(f"{app}: expected one legacy proguard-android.txt reference")
+app_source = app_source.replace(
+    old_proguard,
+    'getDefaultProguardFile("proguard-android-optimize.txt")',
+    1,
+)
 old_plugin = 'id("kotlinx-serialization")'
 if app_source.count(old_plugin) != 1:
     raise SystemExit(f"{app}: expected one legacy serialization plugin declaration")
