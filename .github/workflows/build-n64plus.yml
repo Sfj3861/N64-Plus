@@ -110,7 +110,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: Lemuroid
-        run: gradle :lemuroid-app:assembleFreeBundleDebug --stacktrace
+        run: gradle :lemuroid-app:assembleFreeBundleDebug --stacktrace --info -Pkapt.verbose=true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
