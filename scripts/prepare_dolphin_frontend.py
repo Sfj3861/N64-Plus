@@ -37,7 +37,7 @@ android {
         consumerProguardFiles("consumer-rules.pro")
         buildConfigField("String", "GIT_HASH", "\"n64plus-dolphin\"")
         buildConfigField("String", "BRANCH", "\"embedded\"")
-        buildConfigField("String", "VERSION_NAME", "\\"embedded\\"")
+        buildConfigField("String", "VERSION_NAME", "\"embedded\"")
         resValue("string", "app_name_suffixed", "Dolphin Emulator")
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
