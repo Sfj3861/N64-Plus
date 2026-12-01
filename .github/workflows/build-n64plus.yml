@@ -88,6 +88,54 @@ jobs:
               s=s.replace(needle,replacement)
           p.write_text(s)
 
+          # Add a lightweight in-game FPS chip with a user toggle.
+          game_screen=Path('lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/game/MobileGameScreen.kt')
+          game_source=game_screen.read_text()
+          if 'import com.swordfish.lemuroid.app.mobile.feature.multiplayer.EmulatorFpsMonitor' not in game_source:
+              game_source=game_source.replace(
+                  'import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel',
+                  'import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel\\nimport com.swordfish.lemuroid.app.mobile.feature.multiplayer.EmulatorFpsMonitor\\nimport kotlinx.coroutines.awaitCancellation'
+              )
+          fps_setup='''    val showFps = remember { mutableStateOf(true) }
+          val fpsMonitor = remember { EmulatorFpsMonitor() }
+          val fpsValue = fpsMonitor.fps.collectAsState(null).value
+
+          LaunchedEffect(viewModel) {
+              val activeRetroView = viewModel.retroGameView.retroGameViewFlow()
+              fpsMonitor.start(this, activeRetroView)
+              try {
+                  awaitCancellation()
+              } finally {
+                  fpsMonitor.stop()
+              }
+          }
+
+  '''
+          if 'val fpsMonitor = remember' not in game_source:
+              game_source=game_source.replace(
+                  'fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {',
+                  'fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {\\n' + fps_setup,
+                  1
+              )
+          fps_overlay='''        TextButton(
+              onClick = { showFps.value = !showFps.value },
+              modifier = Modifier.align(Alignment.TopStart),
+          ) {
+              val fpsLabel = if (showFps.value) {
+                  "FPS: " + (fpsValue?.let { String.format("%.1f", it) } ?: "--") + "  ×"
+              } else {
+                  "FPS"
+              }
+              Text(fpsLabel)
+          }
+
+  '''
+          if 'val fpsLabel = if (showFps.value)' not in game_source:
+              game_source=game_source.replace('''        val isLoading =
+  ''', fps_overlay + '''        val isLoading =
+  ''', 1)
+          game_screen.write_text(game_source)
+
           # Route remote Bluetooth controller events into the active Libretro view.
           input_file=Path('lemuroid-app/src/main/java/com/swordfish/lemuroid/app/shared/game/viewmodel/GameViewModelInput.kt')
           input_source=input_file.read_text()
