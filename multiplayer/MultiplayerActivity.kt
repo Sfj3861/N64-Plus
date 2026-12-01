@@ -101,6 +101,7 @@ class MultiplayerActivity : Activity() {
                 BluetoothInputBridge.post(device, key, pressed)
                 runOnUiThread { status?.text = "$device · $key ${if (pressed) "pulsado" else "soltado"}" }
             },
+            onAnalog = { device, x, y -> BluetoothInputBridge.postAnalog(device, x, y) },
             onConnection = { device, connected ->
                 if (!connected) BluetoothInputBridge.disconnect(device)
                 runOnUiThread { status?.text = if (connected) "$device conectado" else "$device desconectado" }
@@ -135,7 +136,7 @@ class MultiplayerActivity : Activity() {
         page.addView(text("MANDO BLUETOOTH", 23f))
         status = text("Conectando…")
         page.addView(status)
-        listOf("UP", "LEFT", "DOWN", "RIGHT", "A", "B", "X", "Y", "L", "R", "START", "SELECT").forEach { key ->
+        listOf("UP", "LEFT", "DOWN", "RIGHT", "A", "B", "Z", "C_UP", "C_DOWN", "C_LEFT", "C_RIGHT", "L", "R", "START").forEach { key ->
             val control = Button(this).apply { text = key }
             control.setOnTouchListener { _, event ->
                 when (event.action) {
@@ -146,18 +147,23 @@ class MultiplayerActivity : Activity() {
             }
             page.addView(control)
         }
+        page.addView(N64AnalogStickView(this) { x, y -> transport?.sendAnalog(x, y) },
+            LinearLayout.LayoutParams(dp(176), dp(176)))
         page.addView(action("Desconectar") { transport?.stop(); transport = null; showHome() })
         setContentView(page)
 
         transport = BluetoothControllerTransport(
             adapter = bt,
             onInput = { _, _, _ -> },
+            onAnalog = { _, _, _ -> },
             onConnection = { name, connected ->
                 runOnUiThread { status?.text = if (connected) "Conectado a $name" else "Desconectado" }
             },
             onError = { message -> runOnUiThread { status?.text = message } }
         ).also { it.connect(device.address) }
     }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun showMessage(message: String) {
         val page = root()
