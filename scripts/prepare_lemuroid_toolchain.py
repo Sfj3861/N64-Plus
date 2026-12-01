@@ -243,4 +243,21 @@ if deprecated_calls != 2:
     raise SystemExit(f"{game_system}: expected exactly two deprecated toLowerCase() calls, found {deprecated_calls}")
 game_system.write_text(game_source.replace("toLowerCase(", "lowercase("), encoding="utf-8")
 
+# Kotlin 2.2 also treats the deprecated locale-aware String API in the
+# Libretro database metadata provider as a compilation error.
+libretro_metadata = Path(
+    "lemuroid-metadata-libretro-db/src/main/java/com/swordfish/lemuroid/metadata/libretrodb/LibretroDBMetadataProvider.kt"
+)
+metadata_source = libretro_metadata.read_text(encoding="utf-8")
+metadata_calls = metadata_source.count("toLowerCase(")
+if metadata_calls != 1:
+    raise SystemExit(
+        f"{libretro_metadata}: expected exactly one deprecated toLowerCase() call, found {metadata_calls}"
+    )
+libretro_metadata.write_text(
+    metadata_source.replace("toLowerCase(", "lowercase("),
+    encoding="utf-8",
+)
+
+
 print("Lemuroid toolchain aligned: AGP 8.13.2, Gradle 8.13, compileSdk/build-tools 36; Maven Central mirror enabled.")
