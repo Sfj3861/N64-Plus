@@ -68,7 +68,7 @@ class RomCatalogActivity : Activity() {
         romDirectory = DirectoriesManager(this).getInternalRomsDirectory()
         romDirectory.mkdirs()
         if (Build.VERSION.SDK_INT >= 33) {
-            registerReceiver(downloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), RECEIVER_NOT_EXPORTED)
+            registerReceiver(downloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(downloadReceiver, IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE))
