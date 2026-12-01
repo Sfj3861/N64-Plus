@@ -13,6 +13,7 @@ def replace_required(path: Path, old: str, new: str) -> None:
     path.write_text(content.replace(old, new, 1), encoding="utf-8")
 
 replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdkVersion = 37")
+replace_required(deps, "const val minSdkVersion     = 23", "const val minSdkVersion     = 24")
 replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "37.0.0"')
 replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.4.0"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:8.9.1"')
