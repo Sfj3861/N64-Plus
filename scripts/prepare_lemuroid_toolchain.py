@@ -43,15 +43,15 @@ if "compileOptions {" not in app_source:
     )
 elif "isCoreLibraryDesugaringEnabled = true" not in app_source:
     app_source = re.sub(
-        r"(?ms)(compileOptions\\s*\\{)",
-        r"\\1\\n        isCoreLibraryDesugaringEnabled = true",
+        r"(?ms)(compileOptions\s*\{)",
+        r"\1\n        isCoreLibraryDesugaringEnabled = true",
         app_source,
         count=1,
     )
 if "coreLibraryDesugaring(" not in app_source:
     app_source = app_source.replace(
         "dependencies {",
-        'dependencies {\\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")',
+        'dependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")',
         1,
     )
 # AGP 9 removed the legacy ProGuard defaults file. Use the optimized
