@@ -29,7 +29,7 @@ BUILD_GRADLE = r'''plugins {
 
 android {
     namespace = "org.dolphinemu.dolphinemu"
-    compileSdk = 37
+    compileSdk = 36
     ndkVersion = "30.0.15729638"
 
     defaultConfig {
