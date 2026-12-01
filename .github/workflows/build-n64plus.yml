@@ -57,6 +57,7 @@ jobs:
           mkdir -p lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer
           cp ../multiplayer/MultiplayerActivity.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/MultiplayerActivity.kt
           cp ../multiplayer/BluetoothControllerTransport.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/BluetoothControllerTransport.kt
+          cp ../multiplayer/EmulatorFpsMonitor.kt lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/EmulatorFpsMonitor.kt
           python3 - <<'PY'
           from pathlib import Path
           manifest=Path('lemuroid-app/src/main/AndroidManifest.xml')
