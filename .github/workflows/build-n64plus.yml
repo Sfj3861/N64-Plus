@@ -52,9 +52,7 @@ jobs:
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;30.0.15729638" "cmake;3.31.6"
-          # Android 17 / API 37 is currently distributed through the Canary channel.
-          "$SDKMANAGER" --channel=3 "platforms;android-37" "build-tools;37.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.15729638" "cmake;3.31.6"
 
       - name: Exclude unused SDL sample Gradle wrapper
         run: |
