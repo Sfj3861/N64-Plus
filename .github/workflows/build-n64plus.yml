@@ -51,10 +51,9 @@ jobs:
         run: |
           SDKMANAGER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
           test -x "$SDKMANAGER"
-          echo "Installing Android API 37 and native toolchain"
+          echo "Installing stable Android API 36 and native toolchain"
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platform-tools" "ndk;30.0.15729638" "cmake;3.31.6"
-          "$SDKMANAGER" --channel=3 "platforms;android-37" "build-tools;37.0.0"
+          "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;30.0.15729638" "cmake;3.31.6"
 
       - name: Exclude unused SDL sample Gradle wrapper
         run: |
