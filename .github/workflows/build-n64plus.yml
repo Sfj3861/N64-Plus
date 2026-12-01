@@ -8,6 +8,7 @@ on:
     paths:
       - ".github/workflows/build-n64plus.yml"
       - "multiplayer/**"
+      - "scripts/**"
 
 permissions:
   contents: read
