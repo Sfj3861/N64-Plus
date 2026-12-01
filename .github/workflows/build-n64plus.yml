@@ -94,7 +94,7 @@ jobs:
           if 'import com.swordfish.lemuroid.app.mobile.feature.multiplayer.EmulatorFpsMonitor' not in game_source:
               game_source=game_source.replace(
                   'import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel',
-                  'import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel\\nimport com.swordfish.lemuroid.app.mobile.feature.multiplayer.EmulatorFpsMonitor\\nimport kotlinx.coroutines.awaitCancellation'
+                  'import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel\nimport com.swordfish.lemuroid.app.mobile.feature.multiplayer.EmulatorFpsMonitor\nimport kotlinx.coroutines.awaitCancellation'
               )
           fps_setup='''    val showFps = remember { mutableStateOf(true) }
           val fpsMonitor = remember { EmulatorFpsMonitor() }
@@ -114,7 +114,7 @@ jobs:
           if 'val fpsMonitor = remember' not in game_source:
               game_source=game_source.replace(
                   'fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {',
-                  'fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {\\n' + fps_setup,
+                  'fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {\n' + fps_setup,
                   1
               )
           fps_overlay='''        TextButton(
