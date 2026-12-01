@@ -1,9 +1,8 @@
 from pathlib import Path
-from textwrap import dedent
+from textwrap import dedent, indent
 
 root = Path(".")
 
-# Manifest permissions and multiplayer Activity registration.
 manifest = root / "lemuroid-app/src/main/AndroidManifest.xml"
 source = manifest.read_text()
 permissions = """    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -19,8 +18,7 @@ if "android.permission.BLUETOOTH_CONNECT" not in source:
         raise SystemExit("Manifest root tag is incomplete")
     source = source[:end + 1] + "\n" + permissions + source[end + 1:]
 
-activity_marker = """        <activity
-            android:name="com.swordfish.lemuroid.app.mobile.feature.main.MainActivity""""
+activity_marker = '        <activity\n            android:name="com.swordfish.lemuroid.app.mobile.feature.main.MainActivity"'
 activity_entry = """        <activity android:name="com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity" android:exported="false" />
 
 """
@@ -28,7 +26,6 @@ if "feature.multiplayer.MultiplayerActivity" not in source:
     source = source.replace(activity_marker, activity_entry + activity_marker, 1)
 manifest.write_text(source)
 
-# Add a shortcut to the multiplayer screen from the main app.
 main_activity = root / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/main/MainActivity.kt"
 source = main_activity.read_text()
 if "import androidx.compose.material3.FloatingActionButton" not in source:
@@ -52,7 +49,6 @@ if "floatingActionButton = { FloatingActionButton" not in source:
     )
 main_activity.write_text(source)
 
-# Render-cadence FPS overlay with an in-game show/hide control.
 game_screen = root / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/game/MobileGameScreen.kt"
 source = game_screen.read_text()
 if "import com.swordfish.lemuroid.app.mobile.feature.multiplayer.EmulatorFpsMonitor" not in source:
@@ -61,7 +57,7 @@ if "import com.swordfish.lemuroid.app.mobile.feature.multiplayer.EmulatorFpsMoni
         "import com.swordfish.lemuroid.app.shared.game.BaseGameScreenViewModel\nimport com.swordfish.lemuroid.app.mobile.feature.multiplayer.EmulatorFpsMonitor\nimport kotlinx.coroutines.awaitCancellation",
         1,
     )
-fps_setup = dedent("""
+fps_setup = indent(dedent("""
     val showFps = remember { mutableStateOf(true) }
     val fpsMonitor = remember { EmulatorFpsMonitor() }
     val fpsValue = fpsMonitor.fps.collectAsState(null).value
@@ -75,11 +71,11 @@ fps_setup = dedent("""
             fpsMonitor.stop()
         }
     }
-""")
+"""), "    ")
 signature = "fun MobileGameScreen(viewModel: BaseGameScreenViewModel) {"
 if "val fpsMonitor = remember" not in source:
     source = source.replace(signature, signature + "\n" + fps_setup, 1)
-fps_overlay = dedent("""
+fps_overlay = indent(dedent("""
     TextButton(
         onClick = { showFps.value = !showFps.value },
         modifier = Modifier.align(Alignment.TopStart),
@@ -92,21 +88,20 @@ fps_overlay = dedent("""
         Text(fpsLabel)
     }
 
-""")
+"""), "        ")
 if "val fpsLabel = if (showFps.value)" not in source:
     source = source.replace("        val isLoading =", fps_overlay + "        val isLoading =", 1)
 game_screen.write_text(source)
 
-# Feed Bluetooth phone button events into the active Libretro player ports.
 input_file = root / "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/shared/game/viewmodel/GameViewModelInput.kt"
 source = input_file.read_text()
-hook = dedent("""
-        owner.launchOnState(Lifecycle.State.CREATED) {
-            com.swordfish.lemuroid.app.mobile.feature.multiplayer.BluetoothInputBridge.events.collect { event ->
-                retroGameView.retroGameView?.sendKeyEvent(event.action, event.keyCode, event.port)
-            }
+hook = indent(dedent("""
+    owner.launchOnState(Lifecycle.State.CREATED) {
+        com.swordfish.lemuroid.app.mobile.feature.multiplayer.BluetoothInputBridge.events.collect { event ->
+            retroGameView.retroGameView?.sendKeyEvent(event.action, event.keyCode, event.port)
         }
-""").rstrip()
+    }
+"""), "        ").rstrip()
 if "BluetoothInputBridge.events.collect" not in source:
     source = source.replace("        super.onCreate(owner)", "        super.onCreate(owner)\n\n" + hook, 1)
 input_file.write_text(source)
