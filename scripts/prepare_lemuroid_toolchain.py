@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Align the upstream Lemuroid build with Android API 37 and AGP 9.2.1."""
+"""Align the upstream Lemuroid build with Android API 36 and AGP 9.2.1."""
 from pathlib import Path
 import re
 
@@ -13,9 +13,9 @@ def replace_required(path: Path, old: str, new: str) -> None:
         raise SystemExit(f"{path}: expected exactly one occurrence of {old!r}, found {count}")
     path.write_text(content.replace(old, new, 1), encoding="utf-8")
 
-replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdkVersion = 37")
+replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdkVersion = 36")
 replace_required(deps, "const val minSdkVersion     = 23", "const val minSdkVersion     = 24")
-replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "37.0.0"')
+replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "36.0.0"')
 replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.4.0"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:9.2.1"')
 
@@ -103,4 +103,15 @@ for gradle_file in kotlin_build_files:
     migrated = migrated.rstrip() + "\n" + "\n".join(compiler_block)
     gradle_file.write_text(migrated, encoding="utf-8")
 
-print("Lemuroid toolchain aligned: AGP 8.9.1, Gradle 9.6.1, compileSdk/build-tools 37.")
+# AGP 9 provides built-in Kotlin and the new Android DSL by default.
+# Lemuroid still applies the Kotlin Android Gradle plugin and uses legacy DSL APIs.
+# Keep those opt-outs until the entire upstream build is migrated.
+properties = Path("gradle.properties")
+property_lines = properties.read_text(encoding="utf-8").splitlines()
+for setting in ("android.builtInKotlin=false", "android.newDsl=false"):
+    key = setting.split("=", 1)[0]
+    property_lines = [line for line in property_lines if not line.startswith(key + "=")]
+    property_lines.append(setting)
+properties.write_text("\\n".join(property_lines) + "\\n", encoding="utf-8")
+
+print("Lemuroid toolchain aligned: AGP 9.2.1, Gradle 9.6.1, compileSdk/build-tools 36.")
