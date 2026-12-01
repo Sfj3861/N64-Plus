@@ -13,9 +13,9 @@ def replace_required(path: Path, old: str, new: str) -> None:
         raise SystemExit(f"{path}: expected exactly one occurrence of {old!r}, found {count}")
     path.write_text(content.replace(old, new, 1), encoding="utf-8")
 
-replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdkVersion = 36")
+replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdkVersion = 37")
 replace_required(deps, "const val minSdkVersion     = 23", "const val minSdkVersion     = 24")
-replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "36.0.0"')
+replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "37.0.0"')
 replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.4.0"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:9.2.1"')
 
@@ -26,6 +26,34 @@ replace_required(root, 'id("org.jetbrains.kotlin.plugin.serialization") version 
 
 app = Path("lemuroid-app/build.gradle.kts")
 app_source = app.read_text(encoding="utf-8")
+
+# Dolphin's Android frontend and current AndroidX dependencies require API 37.
+# Keep desugaring enabled on the host application as required by the library.
+if "compileOptions {" not in app_source:
+    app_source = app_source.replace(
+        "android {",
+        """android {
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+""",
+        1,
+    )
+elif "isCoreLibraryDesugaringEnabled = true" not in app_source:
+    app_source = re.sub(
+        r"(?ms)(compileOptions\\s*\\{)",
+        r"\\1\\n        isCoreLibraryDesugaringEnabled = true",
+        app_source,
+        count=1,
+    )
+if "coreLibraryDesugaring(" not in app_source:
+    app_source = app_source.replace(
+        "dependencies {",
+        'dependencies {\\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")',
+        1,
+    )
 # AGP 9 removed the legacy ProGuard defaults file. Use the optimized
 # default ruleset; retain Dolphin's own explicit -dontobfuscate separately.
 old_proguard = 'getDefaultProguardFile("proguard-android.txt")'
