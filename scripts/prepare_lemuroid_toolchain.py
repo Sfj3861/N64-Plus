@@ -14,7 +14,7 @@ def replace_required(path: Path, old: str, new: str) -> None:
 
 replace_required(deps, "const val compileSdkVersion = 35", "const val compileSdkVersion = 37")
 replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "37.0.0"')
-replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.4.0')
+replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.4.0"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:8.9.1"')
 
 replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "8.9.1" apply false')
