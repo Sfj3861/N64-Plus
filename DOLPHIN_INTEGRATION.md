@@ -13,6 +13,17 @@ Ship Nintendo 64 (Lemuroid/Libretro) and Nintendo GameCube + Wii (Dolphin) in th
 - `DolphinApplication.onCreate()` performs essential native initialization (`System.loadLibrary("main")`), USB adapter setup, activity tracking, and Dolphin directory initialization. A library manifest cannot replace the host application's `Application` class, so this initialization must be moved behind a host-callable initializer and the Dolphin singleton/context references must be adapted before the frontend can run inside Lemuroid.
 - Consequently, adding Dolphin to Lemuroid's core list or copying its APK cannot produce a unified app.
 
+## Host Application bootstrap adaptation
+
+The repository now contains the first source-level adapter for this boundary:
+
+- `dolphin-adapter/DolphinRuntime.kt` replaces Dolphin's `Application` subclass with an idempotent runtime object initialized by the host.
+- `scripts/adapt_dolphin_application.py` removes Dolphin's `android:name` Application declaration, replaces frontend calls to `DolphinApplication.getAppContext()/getAppActivity()` with `DolphinRuntime`, and inserts `DolphinRuntime.initialize(this)` into Lemuroid's existing `LemuroidApplication.onCreate()` in the main process.
+- The runtime preserves Dolphin's initialization order: activity lifecycle tracking, JNI library load, USB manager setup for GameCube/Wii adapters, and asynchronous Dolphin directory initialization.
+- The Lemuroid `:game` process is intentionally excluded from this first initialization path; Dolphin's activities are to run in the main process unless the final manifest architecture explicitly changes.
+
+This is a **preparation patch**, not yet wired into the APK workflow or compiled. It must be applied only after the Dolphin Android sources are checked out and before the frontend is added as a Gradle library module. The adapter does not by itself package Dolphin's JNI library.
+
 ## Integration architecture
 
 1. Pin a reviewed Dolphin revision (do not track an unpinned moving branch).
@@ -32,6 +43,6 @@ Ship Nintendo 64 (Lemuroid/Libretro) and Nintendo GameCube + Wii (Dolphin) in th
 
 ## Current status
 
-The existing Dolphin submodule is confirmed to be the official repository at pinned commit `44a1e006d172b426c489581ee1c362b82438438d`. The frontend has **not yet been converted** into a library module. The next implementation step is to create a compatibility branch of Dolphin's Android frontend: remove app-only Gradle configuration and launcher ownership, retain its internal Activities/resources/providers, extract `DolphinApplication` initialization into a host-callable runtime initializer, and reconcile plugin/SDK/NDK versions with Lemuroid. Only after that module builds independently should it be included in the N64 Plus application and connected to its library UI.
+The existing Dolphin submodule is confirmed to be the official repository at pinned commit `44a1e006d172b426c489581ee1c362b82438438d`. The frontend has **not yet been converted** into a library module. The host-Application adapter source and transformation script have been committed, but have not yet been applied to the CI checkout or compiled. The next implementation step is to create a compatibility branch of Dolphin's Android frontend: remove app-only Gradle configuration and launcher ownership, retain its internal Activities/resources/providers, extract `DolphinApplication` initialization into a host-callable runtime initializer, and reconcile plugin/SDK/NDK versions with Lemuroid. Only after that module builds independently should it be included in the N64 Plus application and connected to its library UI.
 
 No GameCube/Wii support is integrated in the APK yet.
