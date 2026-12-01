@@ -165,4 +165,72 @@ for setting in ("android.builtInKotlin=false", "android.newDsl=false"):
     property_lines.append(setting)
 properties.write_text("\n".join(property_lines) + "\n", encoding="utf-8")
 
-print("Lemuroid toolchain aligned: AGP 8.13.2, Gradle 9.6.1, compileSdk/build-tools 36.")
+# Maven Central is currently rate-limiting GitHub-hosted CI runners (HTTP 429).
+# Prefer Google's public Maven Central mirror for plugin and project dependencies.
+MAVEN_MIRROR = "https://maven-central-eu.storage-download.googleapis.com/maven2/"
+mirror_line = f'            maven {{ url = uri("{MAVEN_MIRROR}") }}\n'
+
+settings = Path("settings.gradle.kts")
+settings_source = settings.read_text(encoding="utf-8")
+plugin_repositories = """pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+"""
+if plugin_repositories not in settings_source:
+    raise SystemExit(f"{settings}: expected pluginManagement repositories block")
+settings_source = settings_source.replace(
+    plugin_repositories,
+    plugin_repositories.replace(
+        "        gradlePluginPortal()\n",
+        f'        maven {{ url = uri("{MAVEN_MIRROR}") }}\n        gradlePluginPortal()\n',
+        1,
+    ),
+    1,
+)
+settings.write_text(settings_source, encoding="utf-8")
+
+# buildSrc is a separate build and needs its own plugin repository order.
+buildsrc_settings = Path("buildSrc/settings.gradle.kts")
+buildsrc_settings.write_text(
+    f'''pluginManagement {{
+    repositories {{
+        maven {{ url = uri("{MAVEN_MIRROR}") }}
+        gradlePluginPortal()
+        google()
+    }}
+}}
+''',
+    encoding="utf-8",
+)
+
+# Add the mirror before Maven Central in buildSrc and every Lemuroid module.
+for gradle_file in Path(".").rglob("*.gradle.kts"):
+    source = gradle_file.read_text(encoding="utf-8")
+    if MAVEN_MIRROR in source:
+        continue
+    source = re.sub(
+        r"(?m)^(?P<indent>[ \t]*)mavenCentral\(\)[ \t]*$",
+        lambda match: (
+            f'{match.group("indent")}maven {{ url = uri("{MAVEN_MIRROR}") }}\n'
+            f'{match.group("indent")}mavenCentral()'
+        ),
+        source,
+    )
+    gradle_file.write_text(source, encoding="utf-8")
+
+for gradle_file in Path(".").rglob("*.gradle"):
+    source = gradle_file.read_text(encoding="utf-8")
+    if MAVEN_MIRROR in source:
+        continue
+    source = re.sub(
+        r"(?m)^(?P<indent>[ \t]*)mavenCentral\(\)[ \t]*$",
+        lambda match: (
+            f'{match.group("indent")}maven {{ url = uri("{MAVEN_MIRROR}") }}\n'
+            f'{match.group("indent")}mavenCentral()'
+        ),
+        source,
+    )
+    gradle_file.write_text(source, encoding="utf-8")
+
+print("Lemuroid toolchain aligned: AGP 8.13.2, Gradle 8.13, compileSdk/build-tools 36; Maven Central mirror enabled.")
