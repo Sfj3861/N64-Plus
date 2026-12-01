@@ -19,6 +19,7 @@ import kotlin.concurrent.thread
 class BluetoothControllerTransport(
     private val adapter: BluetoothAdapter,
     private val onInput: (deviceName: String, button: String, pressed: Boolean) -> Unit,
+    private val onAnalog: (deviceName: String, x: Float, y: Float) -> Unit,
     private val onConnection: (deviceName: String, connected: Boolean) -> Unit,
     private val onError: (message: String) -> Unit
 ) {
@@ -26,8 +27,8 @@ class BluetoothControllerTransport(
         const val SERVICE_NAME = "N64 Plus Controller"
         val SERVICE_UUID: UUID = UUID.fromString("6e363430-2b50-4c55-9a64-4e3634504c55")
         private val ALLOWED_BUTTONS = setOf(
-            "UP", "DOWN", "LEFT", "RIGHT", "A", "B", "X", "Y",
-            "L", "R", "START", "SELECT"
+            "UP", "DOWN", "LEFT", "RIGHT", "A", "B", "Z", "C_UP", "C_DOWN", "C_LEFT", "C_RIGHT",
+            "L", "R", "START"
         )
     }
 
@@ -83,12 +84,27 @@ class BluetoothControllerTransport(
         return try {
             synchronized(socket) {
                 val writer = OutputStreamWriter(socket.outputStream, Charsets.UTF_8)
-                writer.write("${button}|${if (pressed) 1 else 0}\n")
+                writer.write("BUTTON|${button}|${if (pressed) 1 else 0}\n")
                 writer.flush()
             }
             true
         } catch (e: Exception) {
             onError(e.message ?: "Could not send controller input")
+            false
+        }
+    }
+
+    fun sendAnalog(x: Float, y: Float): Boolean {
+        val socket = clients.firstOrNull() ?: return false
+        return try {
+            synchronized(socket) {
+                val writer = OutputStreamWriter(socket.outputStream, Charsets.UTF_8)
+                writer.write("AXIS|\${x.coerceIn(-1f, 1f)}|\${y.coerceIn(-1f, 1f)}\n")
+                writer.flush()
+            }
+            true
+        } catch (e: Exception) {
+            onError(e.message ?: "Could not send analog input")
             false
         }
     }
@@ -100,10 +116,16 @@ class BluetoothControllerTransport(
             while (running.get()) {
                 val line = reader.readLine() ?: break
                 val parts = line.split('|')
-                if (parts.size != 2) continue
-                val button = parts[0]
-                if (button in ALLOWED_BUTTONS && (parts[1] == "0" || parts[1] == "1")) {
-                    onInput(socket.remoteDevice.name ?: "Controller", button, parts[1] == "1")
+                val deviceName = socket.remoteDevice.name ?: "Controller"
+                when {
+                    parts.size == 3 && parts[0] == "BUTTON" &&
+                        parts[1] in ALLOWED_BUTTONS && (parts[2] == "0" || parts[2] == "1") ->
+                        onInput(deviceName, parts[1], parts[2] == "1")
+                    parts.size == 3 && parts[0] == "AXIS" -> {
+                        val x = parts[1].toFloatOrNull()
+                        val y = parts[2].toFloatOrNull()
+                        if (x != null && y != null) onAnalog(deviceName, x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f))
+                    }
                 }
             }
         } catch (e: Exception) {
