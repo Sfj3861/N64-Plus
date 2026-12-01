@@ -64,11 +64,13 @@ jobs:
           s=manifest.read_text()
           permissions='''    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />\n    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />\n'''
           if 'android.permission.BLUETOOTH_CONNECT' not in s:
-              import re
-              match=re.search(r'<manifest\\b[^>]*>', s)
-              if not match:
+              start=s.find('<manifest')
+              if start < 0:
                   raise SystemExit('Manifest root tag not found')
-              end=match.end()
+              end=s.find('>', start)
+              if end < 0:
+                  raise SystemExit('Manifest root tag is incomplete')
+              end += 1
               s=s[:end]+'\n'+permissions+s[end:]
           marker='        <activity\n            android:name="com.swordfish.lemuroid.app.mobile.feature.main.MainActivity"'
           activity='''        <activity android:name="com.swordfish.lemuroid.app.mobile.feature.multiplayer.MultiplayerActivity" android:exported="false" />\n\n'''
