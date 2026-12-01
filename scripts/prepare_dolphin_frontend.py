@@ -37,6 +37,7 @@ android {
         consumerProguardFiles("consumer-rules.pro")
         buildConfigField("String", "GIT_HASH", "\"n64plus-dolphin\"")
         buildConfigField("String", "BRANCH", "\"embedded\"")
+        resValue("string", "app_name_suffixed", "Dolphin Emulator")
         ndk { abiFilters += listOf("arm64-v8a") }
         externalNativeBuild {
             cmake {
@@ -147,7 +148,7 @@ def adapt_application() -> None:
 
     remaining = [
         str(source.relative_to(java_root)) for source in list(java_root.rglob("*.kt")) + list(java_root.rglob("*.java"))
-        if "DolphinApplication" in re.sub(r"(?m)^\\s*//.*$", "", source.read_text(encoding="utf-8"))
+        if "DolphinApplication" in re.sub(r"(?m)^\s*//.*$", "", source.read_text(encoding="utf-8"))
     ]
     if remaining:
         raise SystemExit("Unconverted DolphinApplication references remain: " + ", ".join(remaining))
