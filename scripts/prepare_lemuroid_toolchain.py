@@ -18,8 +18,9 @@ replace_required(deps, "const val minSdkVersion     = 23", "const val minSdkVers
 replace_required(deps, 'const val buildToolsVersion = "34.0.0"', 'const val buildToolsVersion = "36.0.0"')
 replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin          = "2.2.21"')
 replace_required(deps, 'const val room            = "2.6.1"', 'const val room            = "2.8.5"')
-# Dagger 2.19 predates Kotlin 2.2 and fails KAPT while resolving generated component types.
-# Keep all Dagger runtime and annotation processor artifacts on the same supported version.
+# Keep Dagger runtime and annotation processor artifacts aligned. The legacy
+# HasFragmentInjector APIs were removed; the activity adapters below are migrated
+# to HasAndroidInjector, which is supported by this Dagger version.
 replace_required(deps, 'const val dagger          = "2.19"', 'const val dagger          = "2.35.1"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:8.13.2"')
 
@@ -261,6 +262,72 @@ libretro_metadata.write_text(
     metadata_source.replace("toLowerCase(", "lowercase("),
     encoding="utf-8",
 )
+
+
+
+# Dagger 2.35+ uses HasAndroidInjector for both framework and AndroidX fragments.
+# The upstream activities still implement the removed HasFragmentInjector and
+# HasSupportFragmentInjector contracts. Replace the two typed dispatchers with
+# Dagger's unified dispatcher so AndroidInjection and AndroidSupportInjection
+# resolve child injection through the same activity contract.
+activity_adapters = [
+    Path("retrograde-app-shared/src/main/java/com/swordfish/lemuroid/lib/android/RetrogradeActivity.kt"),
+    Path("retrograde-app-shared/src/main/java/com/swordfish/lemuroid/lib/android/RetrogradeAppCompatActivity.kt"),
+    Path("retrograde-app-shared/src/main/java/com/swordfish/lemuroid/lib/android/RetrogradeComponentActivity.kt"),
+]
+
+for activity_file in activity_adapters:
+    source = activity_file.read_text(encoding="utf-8")
+    if "HasAndroidInjector" in source and "DispatchingAndroidInjector<Any>" in source:
+        continue
+
+    replacements = [
+        (
+            "import androidx.fragment.app.Fragment\n",
+            "",
+        ),
+        (
+            "import dagger.android.HasFragmentInjector\n",
+            "import dagger.android.HasAndroidInjector\n",
+        ),
+        (
+            "import dagger.android.support.HasSupportFragmentInjector\n",
+            "",
+        ),
+        (
+            ", HasFragmentInjector, HasSupportFragmentInjector {",
+            ", HasAndroidInjector {",
+        ),
+        (
+            """    @Inject
+    lateinit var supportFragmentInjector: DispatchingAndroidInjector<Fragment>
+
+    @Inject
+    lateinit var frameworkFragmentInjector: DispatchingAndroidInjector<android.app.Fragment>
+""",
+            """    @Inject
+    lateinit var dispatchingAndroidInjector: DispatchingAndroidInjector<Any>
+""",
+        ),
+        (
+            """    override fun supportFragmentInjector(): AndroidInjector<Fragment>? = supportFragmentInjector
+
+    override fun fragmentInjector(): AndroidInjector<android.app.Fragment>? = frameworkFragmentInjector
+""",
+            """    override fun androidInjector(): AndroidInjector<Any> = dispatchingAndroidInjector
+""",
+        ),
+    ]
+
+    for old, new in replacements:
+        occurrences = source.count(old)
+        if occurrences != 1:
+            raise SystemExit(
+                f"{activity_file}: expected exactly one occurrence of {old!r}, found {occurrences}"
+            )
+        source = source.replace(old, new, 1)
+
+    activity_file.write_text(source, encoding="utf-8")
 
 
 print("Lemuroid toolchain aligned: AGP 8.13.2, Gradle 8.13, compileSdk/build-tools 36; Maven Central mirror enabled.")
