@@ -20,7 +20,7 @@ replace_required(deps, 'const val kotlin          = "2.0.21"', 'const val kotlin
 replace_required(deps, 'const val room            = "2.6.1"', 'const val room            = "2.8.5"')
 # Dagger 2.19 predates Kotlin 2.2 and fails KAPT while resolving generated component types.
 # Keep all Dagger runtime and annotation processor artifacts on the same supported version.
-replace_required(deps, 'const val dagger          = "2.19"', 'const val dagger          = "2.51.1"')
+replace_required(deps, 'const val dagger          = "2.19"', 'const val dagger          = "2.35.1"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:8.13.2"')
 
 replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "8.13.2" apply false')
