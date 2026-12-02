@@ -24,22 +24,32 @@ object BluetoothInputBridge {
     private val pressed = ConcurrentHashMap<String, MutableSet<Int>>()
     private val cButtons = ConcurrentHashMap<String, MutableSet<String>>()
 
+    /*
+     * LibretroDroid uses Android's standard gamepad key codes and translates
+     * Android A/B to RetroPad B/A. N64 A/B therefore need the inverse mapping.
+     * N64 Z is represented by Android L2; KEYCODE_BUTTON_Z is not part of
+     * LibretroDroid's supported GAMEPAD_KEYS set.
+     */
     private val buttonMap = mapOf(
         "UP" to KeyEvent.KEYCODE_DPAD_UP,
         "DOWN" to KeyEvent.KEYCODE_DPAD_DOWN,
         "LEFT" to KeyEvent.KEYCODE_DPAD_LEFT,
         "RIGHT" to KeyEvent.KEYCODE_DPAD_RIGHT,
-        "A" to KeyEvent.KEYCODE_BUTTON_A,
-        "B" to KeyEvent.KEYCODE_BUTTON_B,
-        "Z" to KeyEvent.KEYCODE_BUTTON_Z,
+        "A" to KeyEvent.KEYCODE_BUTTON_B,
+        "B" to KeyEvent.KEYCODE_BUTTON_A,
+        "Z" to KeyEvent.KEYCODE_BUTTON_L2,
         "L" to KeyEvent.KEYCODE_BUTTON_L1,
         "R" to KeyEvent.KEYCODE_BUTTON_R1,
         "START" to KeyEvent.KEYCODE_BUTTON_START,
     )
 
+    /*
+     * Libretro controller ports are zero-based. The first Bluetooth player
+     * must be port 0 (Player 1), not port 1 (Player 2).
+     */
     private fun portFor(device: String): Int? =
         ports[device] ?: synchronized(ports) {
-            ports[device] ?: (1..3).firstOrNull { candidate -> ports.values.none { it == candidate } }
+            ports[device] ?: (0..3).firstOrNull { candidate -> ports.values.none { it == candidate } }
                 ?.also { ports[device] = it }
         }
 
@@ -63,7 +73,14 @@ object BluetoothInputBridge {
 
     fun postAnalog(deviceName: String, x: Float, y: Float) {
         val port = portFor(deviceName) ?: return
-        _events.tryEmit(Input.Analog(port, GLRetroView.MOTION_SOURCE_ANALOG_LEFT, x.coerceIn(-1f, 1f), y.coerceIn(-1f, 1f)))
+        _events.tryEmit(
+            Input.Analog(
+                port,
+                GLRetroView.MOTION_SOURCE_ANALOG_LEFT,
+                x.coerceIn(-1f, 1f),
+                y.coerceIn(-1f, 1f),
+            ),
+        )
     }
 
     fun disconnect(deviceName: String) {
