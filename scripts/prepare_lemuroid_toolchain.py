@@ -21,7 +21,7 @@ replace_required(deps, 'const val room            = "2.6.1"', 'const val room   
 # Keep Dagger runtime and annotation processor artifacts aligned. The legacy
 # HasFragmentInjector APIs were removed; the activity adapters below are migrated
 # to HasAndroidInjector, which is supported by this Dagger version.
-replace_required(deps, 'const val dagger          = "2.19"', 'const val dagger          = "2.35.1"')
+replace_required(deps, 'const val dagger          = "2.19"', 'const val dagger          = "2.57.2"')
 replace_required(deps, 'const val android = "com.android.tools.build:gradle:8.4.0"', 'const val android = "com.android.tools.build:gradle:8.13.2"')
 
 replace_required(root, 'id("com.android.test") version "8.7.1" apply false', 'id("com.android.test") version "8.13.2" apply false')
