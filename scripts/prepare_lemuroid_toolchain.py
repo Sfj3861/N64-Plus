@@ -357,4 +357,65 @@ for old, new in presenter_replacements:
 setting_presenter.write_text(presenter_source, encoding="utf-8")
 
 
+
+# AndroidX Leanback's Presenter API uses a non-null ViewHolder and nullable item.
+# Apply the same signature migration to all TV presenters; ImageCardView exposes
+# mainImageView as nullable in the current AndroidX annotations.
+presenter_files = [
+    Path("lemuroid-app/src/main/java/com/swordfish/lemuroid/app/tv/home/SettingPresenter.kt"),
+    Path("lemuroid-app/src/main/java/com/swordfish/lemuroid/app/tv/home/SystemPresenter.kt"),
+    Path("lemuroid-app/src/main/java/com/swordfish/lemuroid/app/tv/shared/GamePresenter.kt"),
+]
+for presenter_file in presenter_files:
+    source = presenter_file.read_text(encoding="utf-8")
+    source = source.replace(
+        "viewHolder: Presenter.ViewHolder?,\n        item: Any,",
+        "viewHolder: Presenter.ViewHolder,\n        item: Any?,",
+    )
+    source = source.replace(
+        "viewHolder: Presenter.ViewHolder?,\n        item: Any?,",
+        "viewHolder: Presenter.ViewHolder,\n        item: Any?,",
+    )
+    source = source.replace(
+        "override fun onUnbindViewHolder(viewHolder: Presenter.ViewHolder?)",
+        "override fun onUnbindViewHolder(viewHolder: Presenter.ViewHolder)",
+    )
+    source = source.replace("mCardView.mainImageView.setImageResource(", "mCardView.mainImageView?.setImageResource(")
+    source = source.replace("mCardView.mainImageView.setPadding(", "mCardView.mainImageView?.setPadding(")
+    source = source.replace("mCardView.mainImageView.setBackgroundColor(", "mCardView.mainImageView?.setBackgroundColor(")
+    if presenter_file.name == "SystemPresenter.kt":
+        source = source.replace(
+            "        val systemInfo = item as MetaSystemInfo\n        val context = (viewHolder as ViewHolder).view.context",
+            "        if (item == null || viewHolder !is ViewHolder) return\n        val systemInfo = item as MetaSystemInfo\n        val context = viewHolder.view.context",
+        )
+    presenter_file.write_text(source, encoding="utf-8")
+
+# RomCatalogActivity is a platform Activity, not a LifecycleOwner. Use an
+# activity-owned coroutine scope and cancel it when the Activity is destroyed.
+rom_catalog = Path(
+    "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/mobile/feature/multiplayer/RomCatalogActivity.kt"
+)
+rom_source = rom_catalog.read_text(encoding="utf-8")
+rom_source = rom_source.replace("import androidx.lifecycle.lifecycleScope\n", "")
+if "import kotlinx.coroutines.CoroutineScope" not in rom_source:
+    rom_source = rom_source.replace(
+        "import kotlinx.coroutines.Dispatchers\n",
+        "import kotlinx.coroutines.CoroutineScope\nimport kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.SupervisorJob\nimport kotlinx.coroutines.cancel\n",
+        1,
+    )
+if "private val activityScope" not in rom_source:
+    rom_source = rom_source.replace(
+        "    private val pendingDownloads = mutableMapOf<Long, RomItem>()",
+        "    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)\n"
+        "    private val pendingDownloads = mutableMapOf<Long, RomItem>()",
+        1,
+    )
+rom_source = rom_source.replace("lifecycleScope.launch(Dispatchers.IO)", "activityScope.launch(Dispatchers.IO)")
+rom_source = rom_source.replace(
+    "    override fun onDestroy() {\n        try { unregisterReceiver(downloadReceiver) } catch (_: Exception) {}\n        super.onDestroy()\n    }",
+    "    override fun onDestroy() {\n        activityScope.cancel()\n        try { unregisterReceiver(downloadReceiver) } catch (_: Exception) {}\n        super.onDestroy()\n    }",
+)
+rom_catalog.write_text(rom_source, encoding="utf-8")
+
+
 print("Lemuroid toolchain aligned: AGP 8.13.2, Gradle 8.13, compileSdk/build-tools 36; Maven Central mirror enabled.")
