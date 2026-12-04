@@ -330,4 +330,31 @@ for activity_file in activity_adapters:
     activity_file.write_text(source, encoding="utf-8")
 
 
+# AndroidX Leanback's Presenter API requires a non-null ViewHolder and a
+# nullable item in onBindViewHolder. Keep the override signatures aligned with
+# the current Leanback dependency so Kotlin does not treat these as new methods.
+setting_presenter = Path(
+    "lemuroid-app/src/main/java/com/swordfish/lemuroid/app/tv/home/SettingPresenter.kt"
+)
+presenter_source = setting_presenter.read_text(encoding="utf-8")
+presenter_replacements = [
+    (
+        "        viewHolder: Presenter.ViewHolder?,\n        item: Any,",
+        "        viewHolder: Presenter.ViewHolder,\n        item: Any?,",
+    ),
+    (
+        "    override fun onUnbindViewHolder(viewHolder: Presenter.ViewHolder?) {}",
+        "    override fun onUnbindViewHolder(viewHolder: Presenter.ViewHolder) {}",
+    ),
+]
+for old, new in presenter_replacements:
+    occurrences = presenter_source.count(old)
+    if occurrences != 1:
+        raise SystemExit(
+            f"{setting_presenter}: expected exactly one occurrence of {old!r}, found {occurrences}"
+        )
+    presenter_source = presenter_source.replace(old, new, 1)
+setting_presenter.write_text(presenter_source, encoding="utf-8")
+
+
 print("Lemuroid toolchain aligned: AGP 8.13.2, Gradle 8.13, compileSdk/build-tools 36; Maven Central mirror enabled.")
